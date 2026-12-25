@@ -101,12 +101,14 @@ static void list(int i, const char *l, const char *v)
     if (hot) fill(x, 21, w, 15, 7); else frame(x, 21, w, 15, 1);
     text(v, x + ((w - tw(v)) >> 1), 25, hot ? 0 : 1);
 }
+/* the foot: this page's name; while SAVE is held, SELECT turns the pages, and it shows them */
 static void foot(const char *a, const char *b, const char *c, int on)
 {
     const char *t[3];
     int i, x = 2;
     t[0] = a; t[1] = b; t[2] = c;
     fill(0, 109, 120, 11, 0); fill(0, 109, 120, 1, 1);
+    if (!save_on) { inv(t[on], x, 112, 1); return; }
     for (i = 0; i < 3; i++) if (t[i]) { if (i == on) inv(t[i], x, 112, 1); else text(t[i], x, 112, 2); x += tw(t[i]) + 5; }
 }
 

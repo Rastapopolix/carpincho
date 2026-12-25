@@ -72,6 +72,8 @@ int main(void)
     ui_key(1, 1); for (i = 0; i < 20; i++) ui_draw(); ok("DIVE held: under", mv[MV_DIVE]); ui_key(1, 0); ok("  let go: up", !mv[MV_DIVE]);
     ui_enc(K_SELECT, 3); run_block(32); ok("SELECT swims across", L.tx == 10); ui_enc(K_ALGO, -2); run_block(32); ok("ALGORITHM near and far", L.ty == 7);
     press(B_SEL); ui_enc(K_1, 2); ui_enc(K_1, 2); ok("SEL, KNOB 1: ROOT", P.root == 4); ui_btn(B_SAVE, 1); ui_btn(B_OCTD, 1); ui_btn(B_OCTD, 0); ui_btn(B_SAVE, 0); ok("SAVE and OCT-: one undo for one turn of a knob", P.root == 0);
+    { int k, i, lit[2]; press(B_HOME); for (k = 0; k < 2; k++) { if (k) ui_btn(B_SAVE, 1); ui_draw(); for (lit[k] = 0, i = 111 * 120; i < 14400; i++) lit[k] += i % 120 > 32 && fb[i]; }
+      ok("the foot: this page alone; SAVE held, the others beside it", !lit[0] && lit[1] > 60); ui_btn(B_SAVE, 0); }
 #define ON(b) (ui_draw(), led_btn[b] == 2)                      /* its page is up */
     { int x = L.tx; press(B_HOME); ui_btn(B_SAVE, 1); ui_enc(K_SELECT, 1); run_block(32); ok("SAVE held, SELECT: the next page, the animal stays", ON(B_SEQ) && L.tx == x); ui_enc(K_SELECT, 1); ok("  then YUZU", ON(B_ARP));
       ui_enc(K_SELECT, 20); ok("  it stops at the last, SETUP", ON(B_GLO)); ui_enc(K_SELECT, -21); ok("  and at the first, POND", ON(B_HOME)); ui_btn(B_SAVE, 0);
