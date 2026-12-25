@@ -49,6 +49,9 @@
 #undef INK_PINK
 #undef INK_WHITE
 #undef INK_YELLOW
+#undef IN_LAMP
+#undef IN_PINE
+#undef IN_TORII
 #undef K_1
 #undef K_2
 #undef K_3
