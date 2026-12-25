@@ -11,6 +11,7 @@ void *memset(void *d, int c, __SIZE_TYPE__ n) { uint8_t *p = d; while (n--) *p++
 void *memcpy(void *d, const void *s, __SIZE_TYPE__ n) { uint8_t *p = d; const uint8_t *q = s; while (n--) *p++ = *q++; return d; }
 void host_midi(uint32_t p) { if (mw < 64u) mq[mw++] = p; }
 X(rate) void rate_(float r) { syn_boot(r, mem, sizeof mem); run_boot(r); }
+X(stir) void stir_(uint32_t t) { ui_stir(t); }
 X(boot) void boot(float r) { rate_(r); eng_boot(); out_boot(); crow_here = 1; ui_boot(); }
 X(render) void render(uint32_t n)
 {

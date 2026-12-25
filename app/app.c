@@ -103,7 +103,7 @@ static void app_boot_state(void)
 {
     int16_t *mem = (int16_t *)(((uintptr_t)_resource_start + 15u) & ~(uintptr_t)15u);
     cp_syn_boot(44100.0f, mem, (uint32_t)((uintptr_t)_resource_end - (uintptr_t)mem));
-    cp_run_boot(44100.0f); cp_eng_boot(); cp_out_boot(); cp_ui_boot();
+    cp_run_boot(44100.0f); cp_eng_boot(); cp_out_boot(); cp_ui_stir(fm1_ticks()); cp_ui_boot();
 }
 static void app_boot_cores(void) {}
 static void app_boot_start(void) {}
@@ -164,6 +164,7 @@ static void app_frame(uint32_t m)
     static const uint8_t BTN[APP_BTNS] = {2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 0, 1};
     static const uint8_t ENC[APP_ENCS] = {0, 1, 6, 2, 3, 4, 5};
     /* a press is the edge the platform kept; a release, a key that was down and is not (a tap between two frames: both) */
+    cp_ui_stir(fm1_ticks());                            /* (a press at the power-on picture: a human moment, another coast) */
     for (i = 0; i < 27u; i++) if (down >> i & 1u) cp_ui_key((int)i, 1);
     up = (keys_were | down) & ~keys; keys_were = keys;
     for (i = 0; i < 27u; i++) if (up >> i & 1u) cp_ui_key((int)i, 0);

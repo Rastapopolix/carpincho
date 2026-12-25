@@ -46,7 +46,7 @@ fm.canvas.id = "cv"; fm.canvas.className = "pix"; fm.canvas.tabIndex = 0; fm.can
 WebAssembly.instantiate(await load(), {}).then(({ exports }) => {
   x = exports;
   const cv = $("cv"), paint = painter(x, cv);
-  x.boot(44100); look(x); addEventListener("themechange", () => look(x));
+  x.stir(crypto.getRandomValues(new Uint32Array(1))[0]); x.boot(44100); look(x); addEventListener("themechange", () => look(x));
   let ac, gain, vol = 0.8, heard = 0;
   const wake = () => {
     if (!ac) { const A = window.AudioContext || window.webkitAudioContext; if (!A) return;
