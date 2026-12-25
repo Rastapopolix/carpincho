@@ -74,6 +74,13 @@ int main(void)
     press(B_SEL); ui_enc(K_1, 2); ui_enc(K_1, 2); ok("SEL, KNOB 1: ROOT", P.root == 4); ui_btn(B_SAVE, 1); ui_btn(B_OCTD, 1); ui_btn(B_OCTD, 0); ui_btn(B_SAVE, 0); ok("SAVE and OCT-: one undo for one turn of a knob", P.root == 0);
     press(B_LFO); ok("LFO drops a yuzu where it swims", P.z[0].on && P.z[0].y == 9); run_cmd(C_TO | 7 << 6 | 9); ms(3000); press(B_LFO); ok("  and takes it out again", !P.z[0].on);
     P.ink = 6; P.o[1].out = O_WS; ui_enc(K_PRESETS, 1); ok("PRESETS: another pond, the ink and the outputs as they were", P.home == 0 && P.ink == 6 && P.o[1].out == O_WS);
+    /* the colours: Tessera's inks, or a shade of one over its ground */
+    { static const uint32_t T[] = {0xFFD020, 0xF0F0F0, 0x60FF80, 0x88C0FF, 0xFF7064, 0xFF9028, 0xFFB0D8, 0xFF58B0, 0xC096FF, 0x40E0D0, 0x00E6FF, 0xFF5AE6, 0xB4FF00, 0xFF8C00,
+          0x222222, 0x643C08, 0x105422, 0x1E328C, 0x8C102E, 0x642882, 0x005054}; int odd = 0, j, q, pc, was = P.ink;
+      for (P.ink = 0; P.ink < 8; P.ink++) { uint32_t g = ui_rgb(0); if (g != 0 && g != 0xECE8DC) odd++;
+          for (i = 1; i < 8; i++) { int hit = 0; for (j = 0; j < (int)(sizeof T / sizeof *T); j++) for (pc = i == 2 || i == 3 ? 30 : 100; pc <= 100; pc++) { int m = 0;
+              for (q = 0; q < 24; q += 8) { int d = (int)(ui_rgb(i) >> q & 255) - (int)((T[j] >> q & 255) * pc + (g >> q & 255) * (100 - pc) + 50) / 100; m |= d > 1 || d < -1; } hit |= !m; } if (!hit) { odd++; printf("  ink %d, %d: %06X\n", P.ink, i, ui_rgb(i)); } } }
+      P.ink = was; ok("every colour is one of Tessera's, or its shade", !odd); }
     /* anything at all */
     fuzz = 1; srand(1); { float pk = 0; int nan = 0, off = 0; crow_here = 1;
       for (i = 0; i < 400000; i++) {

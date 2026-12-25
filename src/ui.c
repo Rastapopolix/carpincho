@@ -224,18 +224,25 @@ void ui_enc(int e, int d)
 
 /* ---- the screen ---- */
 #define RGB565(h) (uint16_t)(((h) >> 19 & 31) << 11 | ((h) >> 10 & 63) << 5 | ((h) >> 3 & 31))
-uint16_t ui_pal(int i)                                         /* RGB565 of an fb byte */
+/* Every colour is one of Tessera's (tools/gen_ui_palettes.py: MONO_INK, MOSAIC, LIGHT_INKS), or a shade of one over its
+ * ground: the dim 84 % as Tessera's MID, MOSAIC's two thirds as Rinse's (Theo, 2026-12-25). tests/test.c checks it */
+static uint32_t shade(uint32_t c, uint32_t g, uint32_t pct)
 {
-    static const uint32_t C[NINK][2] = {{0x8BC2FF, 0x73A1D5}, {0xFFD220, 0xD5B218}, {0xF0ECE0, 0xB0ACA4}, {0x62FF83, 0x52D66A}, {0xC595FF, 0xA47DD5}, {0xFF80B0, 0xD26A92}, {0xFFD020, 0xAA8A15}, {0x643C08, 0x8F7448}};
-    static const uint32_t MOS[8] = {0, 0xFFD020, 0xAA8A15, 0x2C4766, 0xFF58B0, 0x60FF80, 0x88C0FF, 0xF0F0F0};
-    uint32_t k = P.ink % NINK, d = C[k][1], p = k == INK_DAY ? 0xEEE9DCu : 0u;
-    i &= 7;
-    if (k == INK_MOSAIC) return RGB565(MOS[i]);
-    if (i == 0) return RGB565(p);
-    if (i == 2) return RGB565(d);
-    if (i == 3) { d = (d >> 1 & 0x7F7F7Fu) + (p >> 1 & 0x7F7F7Fu); return RGB565(d); }
-    return RGB565(C[k][0]);
+    uint32_t o = 0; int k;
+    for (k = 0; k < 24; k += 8) o |= (((c >> k & 255u) * pct + (g >> k & 255u) * (100u - pct) + 50u) / 100u) << k;
+    return o;
 }
+uint32_t ui_rgb(int i)                                         /* 0xRRGGBB of an fb byte */
+{
+    static const uint32_t C[NINK] = {0x88C0FF, 0xFFD020, 0xF0F0F0, 0x60FF80, 0xC096FF, 0xFFB0D8, 0xFFD020, 0x643C08};
+    static const uint32_t MOS[4] = {0xFF58B0, 0x60FF80, 0x88C0FF, 0xF0F0F0};   /* the birds; ACCENT */
+    uint32_t k = P.ink % NINK, c = C[k], g = k == INK_DAY ? 0xECE8DCu : 0u;
+    i &= 7;
+    if (!i) return g;
+    if (k == INK_MOSAIC && i > 1) return i > 3 ? MOS[i - 4] : i == 2 ? shade(c, 0, 67) : shade(MOS[2], 0, 40);
+    return i == 2 ? shade(c, g, k == INK_DAY ? 70 : 84) : i == 3 ? shade(c, g, k == INK_DAY ? 35 : 42) : c;
+}
+uint16_t ui_pal(int i) { uint32_t c = ui_rgb(i); return RGB565(c); }   /* RGB565 */
 static char nb[8];
 static const char *num(int v)
 {
