@@ -44,6 +44,7 @@ int main(void)
     key(1, 1); audio(500); ok("the first black key held: under", cp_mv[0]); for (i = 0; i < 12; i++) app_frame(fm1_ms += 34); key(1, 0); ok("  let go: up again", !cp_mv[0]);
     fm1_in.notes_pressed |= 2u; app_frame(fm1_ms += 40); ok("  a tap shorter than a frame is still a tap", cp_mv[0]); fm1_in.notes_pressed |= 2u; app_frame(fm1_ms += 40); ok("  and the next one ends it", !cp_mv[0]);
     btn(3); enc(2, 2); ok("SEL, KNOB 1: ROOT", cp_P.root == 4); hold(9); btn(0); let(9); ok("SAVE held, OCT-: undone", cp_P.root == 2);
+    btn(8); hold(9); enc(0, 1); let(9); ok("SAVE held, SELECT: WAKE, SEQ lit", cp_led_btn[9] == 2 && cp_led_btn[6] == 1);
     hold(9); btn(8); let(9); ok("SAVE held, HOME: ABOUT", cp_led_btn[6] == 1);
     btn(12); audio(50); ok("PLAY again: stopped", !cp_playing);
     usb.up = 1; usb.config = 1; mo_r = mo_w; btn(4); enc(2, 1); btn(12); audio(100); ok("bird 1 to MIDI: a note on channel 1", out_n(0x90) >= 1); btn(12); audio(20); ok("  let go at STOP", out_n(0x80) >= 1);

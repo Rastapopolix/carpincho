@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only
- * The FM-1's panel and its screen. SELECT swims across, ALGORITHM near and far, on every page; KNOB 1-4 set what the
+ * The FM-1's panel and its screen. SELECT swims across, ALGORITHM near and far, on every page; SAVE held, SELECT turns the pages; KNOB 1-4 set what the
  * screen shows. Only the main loop calls in here: it asks the audio through run_cmd. */
 #include "out.h"
 #include "ui.h"
@@ -214,6 +214,7 @@ void ui_enc(int e, int d)
     if (!d) return;
     woke();
     d = lim(d, -21, 21);
+    if (e == K_SELECT && save_on) { save_used = 1; page = lim(page + d, PG_POND, PG_SETUP); return; }   /* SAVE held: the pages, in order */
     if (e == K_SELECT) { run_cmd(C_NUDGE | (uint32_t)(d + 32) << 6 | 32u); return; }
     if (e == K_ALGO) { run_cmd(C_NUDGE | 32u << 6 | (uint32_t)(d + 32)); return; }
     if (e == K_PRESETS) {
