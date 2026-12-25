@@ -43,6 +43,9 @@
 #define INK_PINK cp_INK_PINK
 #define INK_WHITE cp_INK_WHITE
 #define INK_YELLOW cp_INK_YELLOW
+#define IN_LAMP cp_IN_LAMP
+#define IN_PINE cp_IN_PINE
+#define IN_TORII cp_IN_TORII
 #define K_1 cp_K_1
 #define K_2 cp_K_2
 #define K_3 cp_K_3

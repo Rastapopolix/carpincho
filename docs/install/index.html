@@ -28,7 +28,7 @@ pre { white-space: pre-wrap; font-size: 13px; max-height: 240px; overflow: auto;
 <div class="two"><div><h1>Install</h1><p>Connect the FM-1 by USB and open this page in Chrome or Edge. Carpincho goes on over Tessera, Soft Wax or any of their relatives. An FM-1 on the official firmware needs Tessera first.</p>
 <button class="btn solid" id="rel-go" type="button" disabled>INSTALL CARPINCHO</button><p class="note" id="rel-build" style="margin-top:12px">Looking for the build...</p>
 <div class="status" id="status" role="status" aria-live="polite"></div><div class="bar" id="bar" hidden><i></i></div><details style="margin-top:16px"><summary>Details</summary><pre id="log"></pre></details></div>
-<div><canvas id="way" class="pix" data-pond="install" role="img" aria-label="A carpincho swims down the pond as the install goes. The wake behind it is how much is written."></canvas></div></div>
+<div><canvas id="way" class="pix" data-pond="install" role="img" aria-label="A carpincho swims along a shore as the install goes, past pines, a torii and stone lanterns that light. The moon, or by day the sun, crosses the sky: how far is how much is written."></canvas></div></div>
 <div class="box"><p><b>This is a first test build, not yet run on a real FM-1.</b> Back up your Tessera projects or Soft Wax presets first. Carpincho writes nothing to the FM-1's storage itself, and you can put the others back at any time.</p><p>If the FM-1 doesn't start: hold <b>OCT-</b> alone while you switch on, then install again.</p></div>
 <section><h2>A file from this computer</h2><p>A <code>.fwsc</code> you built or downloaded. The browser checks it here and sends it nowhere else.</p><p><input id="local" type="file" accept=".fwsc" aria-label="Carpincho package (.fwsc)"></p><button class="btn" id="local-go" type="button" disabled>INSTALL THIS FILE</button></section>
 <section><h2>If something goes wrong</h2><ol><li>Close other apps that use MIDI: a DAW, an editor, another tab. On Windows a MIDI port has one owner at a time.</li><li>Don't unplug the FM-1 while it writes. If the install is cut off, press Install again: the FM-1 waits in update mode until it is finished.</li><li>Still stuck? Hold <b>OCT-</b> alone while you switch on. The key lights flash three times. Press Install again.</li><li>To go back: <a href="https://rastapopolix.github.io/tessera/webapp/installer/">Tessera's installer</a> or <a href="https://rastapopolix.github.io/soft-wax/install/">Soft Wax's</a>.</li></ol></section>
@@ -48,7 +48,8 @@ let rel = null, local = null, writing = false;
 const lock = (on) => { writing = on; $("rel-go").disabled = on || !rel; $("local-go").disabled = on || !local; $("local").disabled = on; };
 addEventListener("beforeunload", (e) => { if (writing) { e.preventDefault(); e.returnValue = ""; } });
 
-/* it swims across as the install goes: the wake behind it is how much is written; a failure, and it dives */
+/* it swims along the shore as the install goes (src/install.c): how far the moon has crossed is how much is written; at the
+   end it stands up and the birds land; a failure, and it dives */
 let swim = null;
 function cut(pct, failed) { swim?.view(3); swim?.prog((pct ?? 0) / 100, failed ? 1 : 0); }
 $("way").pond?.then((x) => { swim = x; });
@@ -117,7 +118,7 @@ async function flash(image) {
     if (k === "verify") bar(Math.min(5, (n / total) * 100));
     if (k === "write") bar(Math.min(97, ((74 + n) / total) * 100));
     if (k === "reboot") bar(98);
-    if (k === "done") { bar(100); done = true; setTimeout(() => swim?.view(5), 1600); }
+    if (k === "done") { bar(100); done = true; }
   };
   try {
     const up = new Updater(midi, log);

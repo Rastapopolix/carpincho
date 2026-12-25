@@ -420,10 +420,10 @@ static void heard(void)                                        /* what sounded s
     }
 }
 #ifdef CP_WIDE
-static void way(int i, float *x, float *y) { float a = (float)i / 200.f; *x = 20.f + 80.f * (0.5f - 0.5f * fcos(a * 15.708f)); *y = 20.f + a * 82.f; }
+#include "install.c"
 static void site_view(void)                                    /* the site's own pictures, by the same hand */
 {
-    float x, y, x2, y2; int i, n;
+    int i;
     switch (ui_view) {
     case UV_BARE: pond_view(0, 120, 1); break;
     case UV_WIDE: pond_view(-6, 100, 1); break;
@@ -435,11 +435,7 @@ static void site_view(void)                                    /* the site's own
         spr(S_YUZU, 16, 52, 0, 0); fill(14, 58, 11, 1, 2); spr(S_YUZU, 98, 66, 0, 0); fill(96, 72, 11, 1, 2); fill(0, 86, 120, 34, 0);
         for (i = 0; i < 9; i++) glyph("CARPINCHO"[i], 7 + i * 12, 92, 1, 2);
         text("STEER ONE ANIMAL", 13, 110, 2); break;
-    default:                                                   /* the install: the wake behind it is how much is written */
-        water(0, 120); n = (int)(ui_prog * 200.f);
-        for (i = 1; i < 200; i++) { way(i, &x, &y); if (i < n) { pf(x, y, 1); pf(x, y + 1.f, i % 8 < 6); pf(x + 1.f, y, 1); } else if (i % 5 == 0) pf(x, y, 3); }
-        way(n, &x, &y); way(n + 2, &x2, &y2); dive_ = ui_fail ? 1.f : 0;
-        beast(x, y, x2 >= x ? 1 : -1, ui_prog > 0 && ui_prog < 1.f, 0);
+    default: install_view();
     }
 }
 #endif
