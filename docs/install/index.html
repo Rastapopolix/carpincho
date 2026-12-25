@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<!-- made by tools/site.py from web/pages/install.html -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Install Carpincho on the FM-1</title>
+<meta name="description" content="Install Carpincho on the M-VAVE FM-1 from the browser, over USB.">
+<link rel="icon" href="../img/icon.png" type="image/png">
+<meta property="og:title" content="Install Carpincho on the FM-1">
+<meta property="og:description" content="Install Carpincho on the M-VAVE FM-1 from the browser, over USB.">
+<meta property="og:image" content="https://rastapopolix.github.io/carpincho/img/og.png">
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<div class="wrap">
+<header class="top"><a class="brand" href="../"><img class="pix" src="../img/icon.png" width="28" height="28" alt="">CARPINCHO</a><nav aria-label="Pages"><a href="../install/" aria-current=page>INSTALL</a><a href="../try/">TRY</a><a href="../manual/">MANUAL</a><a href="https://github.com/Rastapopolix/carpincho">SOURCE</a></nav></header>
+<main>
+<style>
+.two { padding: 24px 0 40px; } .status { border: 2px solid var(--ink); padding: 16px; margin: 24px 0 0; white-space: pre-wrap; } .status:empty { display: none; }
+.bar { height: 16px; border: 2px solid var(--ink); margin: 16px 0; position: relative; } .bar i { position: absolute; inset: 2px auto 2px 2px; background: var(--ink); width: 0; } .bar[hidden] { display: none; }
+input[type=file] { font: 14px var(--body); color: var(--text); max-width: 100%; } input[type=file]::file-selector-button { font: 16px/1 var(--px); padding: 12px 12px 10px; margin-right: 12px; border: 2px solid var(--ink); background: var(--bg); color: var(--ink); cursor: pointer; }
+pre { white-space: pre-wrap; font-size: 13px; max-height: 240px; overflow: auto; } .box { margin-bottom: 40px; }
+</style>
+<div class="two"><div><h1>Install</h1><p>Connect the FM-1 by USB and open this page in Chrome or Edge. Carpincho goes on over Tessera, Soft Wax or any of their relatives. An FM-1 on the official firmware needs Tessera first.</p>
+<button class="btn solid" id="rel-go" type="button" disabled>INSTALL CARPINCHO</button><p class="note" id="rel-build" style="margin-top:12px">Looking for the build...</p>
+<div class="status" id="status" role="status" aria-live="polite"></div><div class="bar" id="bar" hidden><i></i></div><details style="margin-top:16px"><summary>Details</summary><pre id="log"></pre></details></div>
+<div><canvas id="way" class="pix" data-pond="install" role="img" aria-label="A carpincho swims down the pond as the install goes. The wake behind it is how much is written."></canvas></div></div>
+<div class="box"><p><b>This is a first test build, not yet run on a real FM-1.</b> Back up your Tessera projects or Soft Wax presets first. Carpincho writes nothing to the FM-1's storage itself, and you can put the others back at any time.</p><p>If the FM-1 doesn't start: hold <b>OCT-</b> alone while you switch on, then install again.</p></div>
+<section><h2>A file from this computer</h2><p>A <code>.fwsc</code> you built or downloaded. The browser checks it here and sends it nowhere else.</p><p><input id="local" type="file" accept=".fwsc" aria-label="Carpincho package (.fwsc)"></p><button class="btn" id="local-go" type="button" disabled>INSTALL THIS FILE</button></section>
+<section><h2>If something goes wrong</h2><ol><li>Close other apps that use MIDI: a DAW, an editor, another tab. On Windows a MIDI port has one owner at a time.</li><li>Don't unplug the FM-1 while it writes. If the install is cut off, press Install again: the FM-1 waits in update mode until it is finished.</li><li>Still stuck? Hold <b>OCT-</b> alone while you switch on. The key lights flash three times. Press Install again.</li><li>To go back: <a href="https://rastapopolix.github.io/tessera/webapp/installer/">Tessera's installer</a> or <a href="https://rastapopolix.github.io/soft-wax/install/">Soft Wax's</a>.</li></ol></section>
+<script type="module" src="../pond.js"></script>
+<script type="module">
+import { Updater, TESSERA_LOADER, STOCK_LOADER } from "./fm1ota.js";
+import { Package, productOf, logicalImage } from "./fm1pkg.js";
+
+const CARPINCHO = "FM-1_227";
+
+const LOADER_MARK = Array.from("FELUCCA-LOADER-1", (c) => c.charCodeAt(0));
+const $ = (id) => document.getElementById(id);
+const say = (s) => { $("status").textContent = s; };
+const log = (s) => { $("log").textContent += s + "\n"; };
+const bar = (pct) => { $("bar").hidden = pct === null; if (pct !== null) $("bar").firstChild.style.width = `calc(${pct}% - 4px)`; cut(pct); };
+let rel = null, local = null, writing = false;
+const lock = (on) => { writing = on; $("rel-go").disabled = on || !rel; $("local-go").disabled = on || !local; $("local").disabled = on; };
+addEventListener("beforeunload", (e) => { if (writing) { e.preventDefault(); e.returnValue = ""; } });
+
+/* it swims across as the install goes: the wake behind it is how much is written; a failure, and it dives */
+let swim = null;
+function cut(pct, failed) { swim?.view(3); swim?.prog((pct ?? 0) / 100, failed ? 1 : 0); }
+$("way").pond?.then((x) => { swim = x; });
+
+/* a package is Carpincho's: its identity, intact blocks (Package checks the CRCs) and Tessera's update loader in it */
+function check(raw) {
+  new Package(raw);
+  const id = productOf(raw);
+  if (id !== CARPINCHO) throw new Error(`this file is ${JSON.stringify(id)}, not Carpincho (${CARPINCHO})`);
+  let ok = false;
+  for (let i = raw.indexOf(LOADER_MARK[0]); i >= 0 && !ok; i = raw.indexOf(LOADER_MARK[0], i + 1))
+    ok = LOADER_MARK.every((b, j) => raw[i + j] === b);
+  if (!ok) throw new Error("no update loader in this file");
+  return logicalImage(raw);
+}
+
+/* the newest build: carpincho.fwsc beside this site, with build.json (the site's workflow puts them there) */
+(async () => {
+  try {
+    const r = await fetch("../carpincho.fwsc", { cache: "no-cache" });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    rel = check(new Uint8Array(await r.arrayBuffer()));
+    let name = "The newest build";
+    try { const b = await (await fetch("../build.json", { cache: "no-cache" })).json(); if (b.build) name = `Build ${b.build}, ${b.builtAt} (${b.commit.slice(0, 7)})`; } catch (_) {}
+    $("rel-build").textContent = name;
+  } catch (e) { $("rel-build").textContent = "The build didn't load here. Take one from GitHub's Actions page and pick it below."; log(`build: ${e.message}`); }
+  lock(false);
+})();
+
+$("local").addEventListener("change", async () => {
+  local = null; lock(false);
+  const f = $("local").files[0];
+  if (!f) return;
+  try { local = check(new Uint8Array(await f.arrayBuffer())); say(`${f.name}: Carpincho, ready to install.`); }
+  catch (e) { say(`${f.name}: ${e.message}`); }
+  lock(false);
+});
+
+const WORDS = {
+  start: "Asking the FM-1 to update...", verify: "The FM-1 checks the package...", loader: "Starting the update loader...",
+  write: "Writing. Don't unplug the FM-1.", reboot: "Restarting...", done: "Done. The FM-1 runs Carpincho.",
+};
+const ERR = {
+  notfound: "No FM-1 found. Connect it by USB, switch it on and press Install again.",
+  busy: "Another app holds the FM-1's MIDI port. Close it (a DAW, the editor, another tab) and press Install again.",
+  model: "The device is not an FM-1.", noloader: "The update loader did not appear. Replug the USB cable and press Install again.",
+  lost: "The FM-1 was disconnected. Reconnect it and press Install again.", stopped: "The FM-1 stopped the update. Press Install again.",
+  noreturn: "The FM-1 did not come back. Switch it off and on.", mismatch: "Installed, but the FM-1 reports another firmware: ",
+};
+const refuse = (id) => say(id === STOCK_LOADER
+  ? "The FM-1 waits in the official firmware's update mode, which only takes M-VAVE's FM-1.fwsc. Nothing was sent. Use Tessera's installer to finish that first."
+  : `The FM-1 waits in an update mode this file can't use (${id}). Nothing was sent.`);
+
+async function flash(image) {
+  if (writing) return;
+  if (!navigator.requestMIDIAccess) { say("This browser has no Web MIDI. Use Chrome or Edge."); return; }
+  if (!confirm("Install this test build of Carpincho on the FM-1? It replaces the firmware on it. Keep the USB cable in until it is done.")) return;
+  lock(true); $("log").textContent = ""; bar(0.001);
+  let midi, done = false, at = 0;
+  try { midi = await navigator.requestMIDIAccess({ sysex: true }); }
+  catch (_) { say("The browser refused MIDI access. Allow it (the icon in the address bar) and press Install again."); lock(false); bar(null); return; }
+  const total = 74 + Math.ceil(image.length / 512);
+  const step = (k, n) => {
+    if (WORDS[k]) say(WORDS[k]);
+    if (k === "write") at = ((74 + n) / total) * 100;
+    if (k === "verify") bar(Math.min(5, (n / total) * 100));
+    if (k === "write") bar(Math.min(97, ((74 + n) / total) * 100));
+    if (k === "reboot") bar(98);
+    if (k === "done") { bar(100); done = true; setTimeout(() => swim?.view(5), 1600); }
+  };
+  try {
+    const up = new Updater(midi, log);
+    const ota = await up.find((id) => /^ota-/i.test(id.model));
+    if (ota) {
+      ota.link.close();
+      if (ota.id.text !== TESSERA_LOADER) refuse(ota.id.text);
+      else if (!(await up.resume(image, step, CARPINCHO, TESSERA_LOADER))) say(ERR.stopped);
+    } else await up.install(image, CARPINCHO, step, TESSERA_LOADER);
+  } catch (e) {
+    if (e && e.code === "wrongloader") refuse(e.detail);
+    else say((e && ERR[e.code] ? ERR[e.code] + (e.code === "mismatch" ? e.detail : "") : `Error: ${e && e.message}`));
+    log(String(e && e.stack || e));
+  }
+  if (!done) { bar(null); cut(at, true); }
+  lock(false);
+}
+$("rel-go").addEventListener("click", () => rel && flash(rel));
+
+$("local-go").addEventListener("click", () => local && flash(local));
+</script>
+</main>
+<footer><div class="by"><img src="../img/mark.png" alt="The maker's mark: a herdboy plays his flute on an ox that wades home"><div><p class="px">BY THEO DAINIS</p><p>Made with Claude. GPL-3.0. On <a href="https://github.com/Rastapopolix/tessera">Tessera</a>'s FM-1 platform, which comes from Melodee and Felucca.</p><p>Steering harmony with one pointer is Laurie Spiegel's idea, from Music Mouse (1986), by way of <a href="https://norns.community/mouse">mouse</a> for monome norns by cfd90. No connection with either, or with monome, Mannequins or M-VAVE.</p></div></div></footer>
+</div>
+</body>
+</html>

@@ -1,0 +1,55 @@
+/* the whole FM-1 firmware on the PC (tests/app_host.py): booted, played from the matrix, its audio, screen, USB MIDI and
+ * crow's serial read back */
+#include <stdio.h>
+#include <sys/mman.h>
+enum { CTL_ = sizeof cpa_l / sizeof *cpa_l, MQ_ = sizeof midi_out_q / sizeof *midi_out_q };
+static unsigned char chip[1 << 20]; static unsigned writes; unsigned sim_room = 100000;
+int sim_erase(unsigned o) { (void)o; writes++; return 0; }
+int sim_prog(unsigned o, const unsigned char *s, unsigned n) { (void)o; (void)s; (void)n; writes++; return 0; }
+int sim_read(unsigned o, unsigned char *d, unsigned n) { unsigned i; for (i = 0; i < n; i++) d[i] = chip[(o + i) & 0xFFFFF]; return 0; }
+static unsigned short scr[240 * 240]; static unsigned blits;
+void sim_blit(unsigned x, unsigned y, unsigned w, unsigned h, const unsigned short *px)
+{ unsigned i, j; blits++; for (j = 0; j < h; j++) for (i = 0; i < w; i++) scr[(y + j) * 240 + x + i] = px[j * w + i]; }
+static int bad;
+static void ok(const char *n, int v) { printf("%s %s\n", v ? "ok  " : "FAIL", n); if (!v) bad = 1; }
+static float peak;
+static void audio(unsigned ms_)                          /* the interrupt's blocks for so long */
+{
+    int32_t o[2 * CTL_]; unsigned n = ms_ * 441u / (10u * CTL_), i, k;
+    for (k = 0; k < n; k++) { app_audio_block(o, CTL_, 0); for (i = 0; i < 2 * CTL_; i++) { float a = (float)(o[i] < 0 ? -o[i] : o[i]); if (a > peak) peak = a; } }
+    fm1_ms += ms_;
+}
+static void hold(unsigned id) { fm1_in.pressed |= 1u << id; fm1_in.buttons |= 1u << id; app_frame(fm1_ms += 40); }
+static void let(unsigned id) { fm1_in.buttons &= ~(1u << id); app_frame(fm1_ms += 40); }
+static void btn(unsigned id) { hold(id); let(id); }
+static void key(unsigned k, int d) { if (d) fm1_in.notes_pressed |= 1u << k, fm1_in.notes |= 1u << k; else fm1_in.notes &= ~(1u << k); app_frame(fm1_ms += 40); }
+static void enc(unsigned id, int d) { fm1_in.enc_steps[id] = (int16_t)d; app_frame(fm1_ms += 40); }
+static char got[2000]; static void crow_read(void) { unsigned n = 0, k; while (n < 1900 && (k = crow_take((uint8_t *)got + n, 64))) n += k; got[n] = 0; }
+static unsigned out_n(unsigned st) { unsigned i, c = 0; for (i = mo_r; i != mo_w; i++) c += (midi_out_q[i % MQ_] >> 8 & 0xFF) == st; return c; }
+int main(void)
+{
+    unsigned i, lit = 0, other = 0;
+    /* the chip's registers: plain memory at their addresses, the SPI always done */
+    if (mmap((void *)0x10000, 0x200000, 3, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED, -1, 0) == MAP_FAILED) { puts("no low memory"); return 1; }
+    memset((void *)0x10000, 0xFF, 0x200000);
+    app_boot_settings(); app_boot_state();
+    ok("the identity is Carpincho's", !strcmp(MELODEE_ID, "FM-1_227"));
+    for (i = 0; i < 60; i++) app_frame(fm1_ms += 34);
+    for (i = 0; i < 240 * 240; i++) { unsigned c = swap16(scr[i]); if (c == cp_ui_pal(1)) lit++; else if (c && c != cp_ui_pal(2) && c != cp_ui_pal(3)) other++; }
+    ok("the power-on is drawn, in the ink and its dims only", blits >= 2 && lit > 1500 && !other);
+    btn(8); audio(300); ok("silent until something moves", peak == 0);
+    enc(0, 3); audio(1500); ok("SELECT: it swims, and is heard though stopped", cp_L.tx == 10 && peak > 500); peak = 0; audio(9000);
+    btn(12); audio(3000); ok("PLAY: the pond sounds", cp_playing && peak > 1000 && peak < 32768);
+    key(26, 1); key(26, 0); audio(50); ok("the last white key: a column", cp_L.tx == 18);
+    key(1, 1); audio(500); ok("the first black key held: under", cp_mv[0]); for (i = 0; i < 12; i++) app_frame(fm1_ms += 34); key(1, 0); ok("  let go: up again", !cp_mv[0]);
+    fm1_in.notes_pressed |= 2u; app_frame(fm1_ms += 40); ok("  a tap shorter than a frame is still a tap", cp_mv[0]); fm1_in.notes_pressed |= 2u; app_frame(fm1_ms += 40); ok("  and the next one ends it", !cp_mv[0]);
+    btn(3); enc(2, 2); ok("SEL, KNOB 1: ROOT", cp_P.root == 4); hold(9); btn(0); let(9); ok("SAVE held, OCT-: undone", cp_P.root == 2);
+    hold(9); btn(8); let(9); ok("SAVE held, HOME: ABOUT", cp_led_btn[6] == 1);
+    btn(12); audio(50); ok("PLAY again: stopped", !cp_playing);
+    usb.up = 1; usb.config = 1; mo_r = mo_w; btn(4); enc(2, 1); btn(12); audio(100); ok("bird 1 to MIDI: a note on channel 1", out_n(0x90) >= 1); btn(12); audio(20); ok("  let go at STOP", out_n(0x80) >= 1);
+    btn(7); btn(7); enc(2, 1); app_usb_host(); ok("SETUP: HOST asks the platform for the port", uh.want == 1);
+    uh_crow = 1; btn(4); enc(2, 2); audio(60); crow_read(); btn(12); audio(60); crow_read(); printf("     %s", got); ok("bird 1 to Just Friends through crow", strstr(got, "ii.jf.play_voice(") != 0); btn(12); audio(20);
+    { static const char EG[] = "^^change(1,1)\n\r"; crow_in((const uint8_t *)EG, 15); ok("crow's input read", cp_edges == 1); }
+    app_quiet(); ok("nothing written to flash", writes == 0);
+    printf(bad ? "FAILED\n" : "all passed\n"); return bad;
+}

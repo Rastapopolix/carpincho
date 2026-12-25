@@ -1,0 +1,467 @@
+/* SPDX-License-Identifier: GPL-3.0-only
+ * The FM-1's panel and its screen. SELECT swims across, ALGORITHM near and far, on every page; KNOB 1-4 set what the
+ * screen shows. Only the main loop calls in here: it asks the audio through run_cmd. */
+#include "out.h"
+#include "ui.h"
+#ifndef CP_POOL
+#define CP_POOL
+#endif
+enum { INK_BLUE, INK_YELLOW, INK_WHITE, INK_GREEN, INK_LILAC, INK_PINK, INK_MOSAIC, INK_DAY, NINK };
+static const char *const INKN[NINK] = {"BLUE", "YELLOW", "WHITE", "GREEN", "LILAC", "PINK", "MOSAIC", "DAY"};
+#include "draw.c"
+enum { PG_POND, PG_WAKE, PG_YUZU, PG_HARM, PG_VOICE, PG_WATER, PG_OUT, PG_CLOCK, PG_SETUP, PG_ABOUT };
+uint8_t led_key[27], led_btn[B_COUNT];                         /* 0 off, 1 dim, 2 lit */
+uint8_t host_on, host_wants, host_cpu;                         /* the host's: USB HOST running, asked for; the audio's load, % */
+uint8_t ui_view;                                               /* the site's: UV_ in ui.h; the FM-1's is UV_PANEL */
+float ui_prog; uint8_t ui_fail;
+static int page, ws, zs, os, vs, keys_at;                      /* the page; the wake, yuzu, output and voice in hand; the keys' first column */
+static float show_t, msg_t, boot_t, idle_t, about_t;
+static const char *msg;
+static uint8_t save_on, save_used, mv_was; static float mv_t[MV_COUNT];
+static const uint8_t WK[16] = {0, 2, 4, 6, 7, 9, 11, 12, 14, 16, 18, 19, 21, 23, 24, 26}, BK[11] = {1, 3, 5, 8, 10, 13, 15, 17, 20, 22, 25};
+
+static int lim(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
+static int turn(int v, int d, int n) { return ((v + d) % n + n) % n; }
+static void say(const char *s) { msg = s; msg_t = 1.4f; }
+
+/* ---- undo: whole ponds, the last eight changes; one knob's turn counts once ---- */
+#define NUNDO 8
+static pond_t undo[NUNDO] CP_POOL;
+static uint32_t un_n, un_at, un_key; static float un_t;
+static void change(uint32_t key)                               /* before a change; key 0 never joins the last one */
+{
+    if (key && key == un_key && un_t > 0) { un_t = 1.5f; return; }
+    undo[un_at] = P; un_at = (un_at + 1u) % NUNDO; if (un_n < NUNDO) un_n++;
+    un_key = key; un_t = 1.5f;
+}
+static void do_undo(void)
+{
+    if (!un_n) { say("NO UNDO LEFT"); return; }
+    if (L.rec) { say("RECORDING"); return; }
+    un_at = (un_at + NUNDO - 1u) % NUNDO; un_n--; un_key = 0;
+    P = undo[un_at]; say("UNDONE");
+}
+
+/* ---- the ponds: whole set-ups to start from ---- */
+typedef struct { uint8_t bpm, root, scale, stack, how, rate, twin, echo, time, fdbk, rvrb, tb, rb, ab, db, ty, ry, ay, dy; yuzu_t z[3]; } seed_t;
+#define NPOND 5
+static const char *const PONDN[NPOND] = {"ESTERO", "NIGHT SWIM", "LONG REEDS", "WINTER YUZU", "FLAT WATER"};
+static const seed_t SEED[NPOND] = {
+    {92, 2, 1, 0, H_CHORD, 3, TW_OFF, 45, 2, 45, 35, 30, 1, 22, 55, 35, 2, 0, 50, {{1, 4, 14, 0, 14, 12, 0, 96}, {1, 16, 6, 1, 0, 17, 1, 96}, {1, 13, 17, 0, 18, 12, 0, 80}}},
+    {66, 9, 3, 1, H_SPILL, 3, TW_OFF, 55, 3, 55, 60, 18, 1, 50, 78, 45, 4, 5, 65, {{1, 6, 16, 0, 9, 12, 1, 70}, {0, 0, 0, 0, 0, 12, 0, 0}, {0, 0, 0, 0, 0, 12, 0, 0}}},
+    {104, 4, 0, 0, H_LINE, 4, TW_DEEP, 40, 2, 50, 25, 42, 2, 0, 35, 30, 1, 0, 45, {{1, 11, 11, 1, 0, 9, 0, 96}, {0, 0, 0, 0, 0, 12, 0, 0}, {0, 0, 0, 0, 0, 12, 0, 0}}},
+    {76, 7, 4, 3, H_CHORD, 2, TW_SIDE, 50, 2, 55, 50, 22, 0, 35, 65, 50, 4, 0, 55, {{1, 3, 5, 0, 7, 12, 0, 90}, {1, 10, 15, 0, 11, 12, 1, 80}, {1, 18, 9, 0, 5, 12, 0, 90}}},
+    {92, 0, 2, 0, H_CHORD, 3, TW_OFF, 30, 2, 35, 20, 25, 1, 10, 50, 30, 2, 0, 50, {{0, 0, 0, 0, 0, 12, 0, 0}, {0, 0, 0, 0, 0, 12, 0, 0}, {0, 0, 0, 0, 0, 12, 0, 0}}}};
+static void wake_init(wake_t *w, int n) { w->n = w->rec = (uint8_t)n; w->drift = 4; w->pull = 25; w->fade = 0; }
+void ui_pond(int n)                                            /* a pond, its connections and ink as they were */
+{
+    const seed_t *s = &SEED[n % NPOND];
+    int i;
+    P.ver = 1; P.home = (uint8_t)(n % NPOND);
+    P.bpm = s->bpm; P.root = s->root; P.scale = s->scale; P.stack = s->stack; P.lead = 1; P.how = s->how; P.rate = s->rate; P.twin = s->twin; P.dive = 0;
+    P.echo = s->echo; P.time = s->time; P.fdbk = s->fdbk; P.rvrb = s->rvrb;
+    P.tone[0] = s->tb; P.ratio[0] = s->rb; P.atk[0] = s->ab; P.dec[0] = s->db; P.tone[1] = s->ty; P.ratio[1] = s->ry; P.atk[1] = s->ay; P.dec[1] = s->dy;
+    for (i = 0; i < 4; i++) P.on[i] = 1;
+    for (i = 0; i < NYZ; i++) if (i < 3) P.z[i] = s->z[i]; else { P.z[i].on = 0; P.z[i].by = 12; P.z[i].note = 14; P.z[i].vel = 96; P.z[i].key = P.z[i].goes = 0; }
+    if (n % NPOND == NPOND - 1) for (i = 0; i < NWK; i++) wake_init(&P.w[i], 0);
+    else {
+        wake_init(&P.w[0], 32); wake_init(&P.w[1], 48); wake_init(&P.w[2], 16);
+        P.w[0].drift = 5;
+        for (i = 0; i < 32; i++) { P.w[0].xy[i][0] = (uint8_t)rd(10.f + 7.f * turn_sin((float)i / 32.f)); P.w[0].xy[i][1] = (uint8_t)rd(10.f + 7.f * turn_sin((float)i / 16.f)); }
+        for (i = 0; i < 48; i++) { P.w[1].xy[i][0] = (uint8_t)(3 + i % 16); P.w[1].xy[i][1] = (uint8_t)rd((float)(4 + 6 * (i / 16)) + 2.f * fsin((float)i)); }
+        for (i = 0; i < 16; i++) { P.w[2].xy[i][0] = i < 8 ? 5 : 14; P.w[2].xy[i][1] = (uint8_t)(6 + i * 5 % 12); }
+    }
+}
+void ui_boot(void)
+{
+    int i;
+    P.ink = INK_BLUE; P.mclk = P.cclk = P.cin = 0;
+    for (i = 0; i < 4; i++) { P.o[i].out = O_FM1; P.o[i].och = 0; P.o[i].len = i < 3 ? 6 : 2; P.o[i].vel = i < 3 ? 84 : 96; }
+    ui_pond(0);
+    page = PG_POND; ws = zs = os = vs = 0; keys_at = 3; un_n = un_at = un_key = 0; un_t = msg_t = show_t = idle_t = 0;
+    X_ = 7; Y_ = 9; dive_ = 0; tt = 0; rgn = 0; evr = evw; boot_t = 0.001f;
+    for (i = 0; i < 9; i++) rg[i].on = 0;
+}
+
+/* ---- the panel ---- */
+static void woke(void) { idle_t = 0; boot_t = 0; if (page == PG_ABOUT) page = PG_POND; }
+static int shift_c(void) { return lim(keys_at, 0, DEG - 16); }
+static void drop_yuzu(void)                                    /* LFO: the one here comes out of the water, else a new one goes in */
+{
+    int i, x = rd(L.x), y = rd(L.y);
+    for (i = 0; i < NYZ; i++) if (P.z[i].on) {
+        int zx = L.zx[i] < 0 ? P.z[i].x : rd(L.zx[i]);
+        if (zx - x <= 1 && x - zx <= 1 && P.z[i].y - y <= 1 && y - P.z[i].y <= 1) { change(0); P.z[i].on = 0; say("TAKEN OUT"); return; }
+    }
+    for (i = 0; i < NYZ; i++) if (!P.z[i].on) {
+        change(0);
+        P.z[i].x = (uint8_t)x; P.z[i].y = (uint8_t)y; P.z[i].note = (uint8_t)lim(7 + y * 2 / 3, 0, 28); P.z[i].key = 0; P.z[i].goes = 0; P.z[i].by = 17; P.z[i].vel = 96;
+        L.zx[i] = -1; P.z[i].on = 1; zs = i; zhit[i] = 12; say("YUZU"); return;
+    }
+    say("SIX AT MOST");
+}
+void ui_key(int k, int down)
+{
+    int i;
+    if (k < 0 || k > 26) return;
+    if (down) woke();
+    for (i = 0; i < 16; i++) if (WK[i] == k) { if (down) run_cmd(C_TO | (uint32_t)(shift_c() + i) << 6 | 63u); return; }
+    for (i = 0; i < 11 && BK[i] != k; i++) {}
+    if (i < 4) {                                               /* tapped, a move stays on; held, it goes with your finger */
+        if (down) { mv_was = (uint8_t)((mv_was & ~(1 << i)) | mv[i] << i); mv[i] = 1; mv_t[i] = 0; }
+        else if (mv_t[i] > 0.35f || (mv_was >> i & 1)) mv[i] = 0;
+        return;
+    }
+    if (!down) return;
+    if (i < 8) { change(0); P.on[i - 4] ^= 1; return; }
+    if (L.rec) { say("RECORDING"); return; }
+    ws = i - 8;
+    if (!P.w[ws].rec) { say("REC FILLS IT"); return; }
+    if (!playing) run_cmd(C_PLAY);
+    run_cmd(C_WAKE | (uint32_t)ws);
+}
+void ui_btn(int b, int down)
+{
+    if (b < 0 || b >= B_COUNT) return;
+    if (b == B_SAVE) {
+        save_on = (uint8_t)down;
+        if (down) { woke(); save_used = 0; } else if (!save_used) say("NO SAVING YET");
+        return;
+    }
+    if (!down) return;
+    if (save_on) {
+        save_used = 1;
+        if (b == B_OCTD) { do_undo(); return; }
+        if (b == B_HOME) { page = PG_ABOUT; about_t = 0; return; }
+    }
+    woke();
+    switch (b) {
+    case B_HOME: page = PG_POND; break;
+    case B_SEQ: if (page == PG_WAKE) ws = (ws + 1) % NWK; page = PG_WAKE; break;
+    case B_ARP: if (page == PG_YUZU) { int i; for (i = 0; i < NYZ; i++) { zs = (zs + 1) % NYZ; if (P.z[zs].on) break; } } page = PG_YUZU; break;
+    case B_LFO: drop_yuzu(); break;
+    case B_SEL: page = PG_HARM; break;
+    case B_EDIT: if (page == PG_VOICE) vs ^= 1; page = PG_VOICE; break;
+    case B_FX: page = PG_WATER; break;
+    case B_ENV: if (page == PG_OUT) os = (os + 1) & 3; page = PG_OUT; break;
+    case B_GLO: page = page == PG_CLOCK ? PG_SETUP : PG_CLOCK; break;
+    case B_REC:
+        if (!L.rec) { change(0); if (!playing) run_cmd(C_PLAY); }
+        run_cmd(C_REC | (uint32_t)ws); say(L.rec ? "LOOPING" : "SWIM"); break;
+    case B_PLAY: if (L.rec) run_cmd(C_REC | (uint32_t)ws); run_cmd(C_PLAY); break;
+    case B_OCTD: keys_at = lim(shift_c() - 1, 0, DEG - 16); break;
+    case B_OCTU: keys_at = lim(shift_c() + 1, 0, DEG - 16); break;
+    default: break;
+    }
+}
+static const uint8_t OLO[O_COUNT] = {0, 1, 0, 0, 0}, OHI[O_COUNT] = {0, 16, CR_COUNT - 1, 6, 4};
+static uint8_t add(uint8_t v, int d, int lo, int hi) { return (uint8_t)lim(v + d, lo, hi); }
+static void knob(int k, int d)
+{
+    static const uint8_t FADES[] = {0, 2, 4, 8, 16, 32};
+    wake_t *w = &P.w[ws]; yuzu_t *z = &P.z[zs]; dest_t *o = &P.o[os];
+    int i;
+    if (page == PG_ABOUT) return;
+    if (page == PG_YUZU && !z->on) { say("LFO DROPS ONE"); return; }
+    if (page == PG_WAKE && L.rec) return;
+    if (page == PG_SETUP && !k) { host_wants = d > 0; return; }
+    change(0x100u + (uint32_t)page * 64u + (uint32_t)(page == PG_WAKE ? ws : page == PG_YUZU ? zs : page == PG_OUT ? os : page == PG_VOICE ? vs : 0) * 4u + (uint32_t)k);
+    switch (page * 4 + k) {
+    case PG_POND * 4: P.how = (uint8_t)turn(P.how, d, H_COUNT); break;
+    case PG_POND * 4 + 1: P.rate = add(P.rate, d, 0, NRATE - 1); break;
+    case PG_POND * 4 + 2: P.twin = (uint8_t)turn(P.twin, d, TW_COUNT); break;
+    case PG_POND * 4 + 3: P.dive = add(P.dive, 4 * d, 0, 100); break;
+    case PG_WAKE * 4: if (w->rec) w->n = add(w->n, 8 * d, 8, WMAX); break;
+    case PG_WAKE * 4 + 1: w->drift = add(w->drift, d, 0, 8); break;
+    case PG_WAKE * 4 + 2: w->pull = add(w->pull, 5 * d, 0, 100); break;
+    case PG_WAKE * 4 + 3: for (i = 0; i < 5 && FADES[i] < w->fade; i++) {} w->fade = FADES[lim(i + d, 0, 5)]; break;
+    case PG_YUZU * 4: z->key = d > 0; break;
+    case PG_YUZU * 4 + 1: if (z->key) z->by = add(z->by, d, 1, 23); else z->note = add(z->note, d, 0, 28); break;
+    case PG_YUZU * 4 + 2: if (z->goes && d < 0 && L.zx[zs] >= 0) z->x = (uint8_t)rd(L.zx[zs]); z->goes = d > 0; break;
+    case PG_YUZU * 4 + 3: z->vel = add(z->vel, 4 * d, 4, 124); break;
+    case PG_HARM * 4: P.root = (uint8_t)turn(P.root, d, 12); break;
+    case PG_HARM * 4 + 1: P.scale = (uint8_t)turn(P.scale, d, NSCALE); break;
+    case PG_HARM * 4 + 2: P.stack = (uint8_t)turn(P.stack, d, NSTACK); break;
+    case PG_HARM * 4 + 3: P.lead = d > 0; break;
+    case PG_VOICE * 4: P.tone[vs] = add(P.tone[vs], 4 * d, 0, 100); break;
+    case PG_VOICE * 4 + 1: P.ratio[vs] = add(P.ratio[vs], d, 0, NRATIO - 1); break;
+    case PG_VOICE * 4 + 2: P.atk[vs] = add(P.atk[vs], 4 * d, 0, 100); break;
+    case PG_VOICE * 4 + 3: P.dec[vs] = add(P.dec[vs], 4 * d, 0, 100); break;
+    case PG_WATER * 4: P.echo = add(P.echo, 4 * d, 0, 100); break;
+    case PG_WATER * 4 + 1: P.time = add(P.time, d, 0, NTIME - 1); break;
+    case PG_WATER * 4 + 2: P.fdbk = add(P.fdbk, 4 * d, 0, 100); break;
+    case PG_WATER * 4 + 3: P.rvrb = add(P.rvrb, 4 * d, 0, 100); break;
+    case PG_OUT * 4: i = lim(o->out + d, 0, O_COUNT - 1); if (i != o->out) { o->och = OLO[i]; o->out = (uint8_t)i; if (i == O_MIDI) o->och = (uint8_t)(os + 1); } break;
+    case PG_OUT * 4 + 1: o->och = add(o->och, d, OLO[o->out % O_COUNT], OHI[o->out % O_COUNT]); break;
+    case PG_OUT * 4 + 2: o->len = add(o->len, d, 1, 64); break;
+    case PG_OUT * 4 + 3: o->vel = add(o->vel, 4 * d, 4, 124); break;
+    case PG_CLOCK * 4: P.bpm = add(P.bpm, d, 40, 220); break;
+    case PG_CLOCK * 4 + 1: P.mclk = d > 0; break;
+    case PG_CLOCK * 4 + 2: P.cclk = add(P.cclk, d, 0, 4); break;
+    case PG_CLOCK * 4 + 3: P.cin = d > 0; break;
+    case PG_SETUP * 4 + 1: P.ink = (uint8_t)turn(P.ink, d, NINK); say(INKN[P.ink]); break;
+    default: break;
+    }
+}
+void ui_enc(int e, int d)
+{
+    int i;
+    if (!d) return;
+    woke();
+    d = lim(d, -21, 21);
+    if (e == K_SELECT) { run_cmd(C_NUDGE | (uint32_t)(d + 32) << 6 | 32u); return; }
+    if (e == K_ALGO) { run_cmd(C_NUDGE | 32u << 6 | (uint32_t)(d + 32)); return; }
+    if (e == K_PRESETS) {
+        if (L.rec) { say("RECORDING"); return; }
+        change(0x9000u); ui_pond(turn(P.home, d, NPOND)); for (i = 0; i < NYZ; i++) L.zx[i] = -1;
+        say(PONDN[P.home]); return;
+    }
+    if (e < K_1 || e > K_4) return;
+    for (i = 0; i < 4; i++) knob_t[i] = 0;
+    knob_t[e - K_1] = 1.4f; show_t = 2.2f;
+    knob(e - K_1, d);
+}
+
+/* ---- the screen ---- */
+#define RGB565(h) (uint16_t)(((h) >> 19 & 31) << 11 | ((h) >> 10 & 63) << 5 | ((h) >> 3 & 31))
+uint16_t ui_pal(int i)                                         /* RGB565 of an fb byte */
+{
+    static const uint32_t C[NINK][2] = {{0x8BC2FF, 0x73A1D5}, {0xFFD220, 0xD5B218}, {0xF0ECE0, 0xB0ACA4}, {0x62FF83, 0x52D66A}, {0xC595FF, 0xA47DD5}, {0xFF80B0, 0xD26A92}, {0xFFD020, 0xAA8A15}, {0x643C08, 0x8F7448}};
+    static const uint32_t MOS[8] = {0, 0xFFD020, 0xAA8A15, 0x2C4766, 0xFF58B0, 0x60FF80, 0x88C0FF, 0xF0F0F0};
+    uint32_t k = P.ink % NINK, d = C[k][1], p = k == INK_DAY ? 0xEEE9DCu : 0u;
+    i &= 7;
+    if (k == INK_MOSAIC) return RGB565(MOS[i]);
+    if (i == 0) return RGB565(p);
+    if (i == 2) return RGB565(d);
+    if (i == 3) { d = (d >> 1 & 0x7F7F7Fu) + (p >> 1 & 0x7F7F7Fu); return RGB565(d); }
+    return RGB565(C[k][0]);
+}
+static char nb[8];
+static const char *num(int v)
+{
+    int i = 7, neg = v < 0;
+    nb[7] = 0; if (neg) v = -v;
+    do { nb[--i] = (char)('0' + v % 10); v /= 10; } while (v);
+    if (neg) nb[--i] = '-';
+    return nb + i;
+}
+static const char *plus(int v) { const char *s = num(v); char *p; if (v <= 0) return s; p = nb + (s - nb) - 1; *p = '+'; return p; }
+static const char *const NN[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
+static const char *notename(int m)
+{
+    char *p = nb; const char *s = NN[m % 12];
+    while (*s) *p++ = *s++;
+    *p++ = (char)('0' + m / 12 - 1); *p = 0;
+    return nb;
+}
+static const char *len_name(int n)                             /* 16ths: "2BAR", "1.5", "1/2" */
+{
+    if (n == 8) return "1/2";
+    nb[0] = (char)('0' + n / 16);
+    if (n % 16) { nb[1] = '.'; nb[2] = '5'; nb[3] = 0; } else { nb[1] = 'B'; nb[2] = 'A'; nb[3] = 'R'; nb[4] = 0; }
+    return nb;
+}
+static void head(const char *t, const char *right)
+{
+    int k;
+    fill(0, 0, 120, 9, 0);
+    if (msg_t > 0) inv(msg, 1, 1, 1); else text(t, 1, 1, 1);
+    if (!right) {
+        right = num(P.bpm);
+        if (playing) for (k = 0; k < 4; k++) fill(95 + k, 1 + k, 1, 7 - 2 * k, 1); else { fill(95, 2, 2, 5, 2); fill(98, 2, 2, 5, 2); }
+    }
+    text(right, 120 - tw(right), 1, 2); fill(0, 9, 120, 1, 1);
+}
+static void dials(void)
+{
+    static const char *const HOW[H_COUNT] = {"CHORD", "SPILL", "LINE", "ROAM"}, *const RATE[NRATE] = {"1/2", "1/4", "1/8.", "1/8", "1/16"}, *const TW[TW_COUNT] = {"OFF", "SIDE", "DEEP"};
+    static const char *const SCN[NSCALE] = {"MIN", "DOR", "MAJ", "PENT", "HIRA", "PHR", "LYD", "WHOL"}, *const STN[NSTACK] = {"3RDS", "4THS", "5THS", "WIDE", "2NDS"};
+    static const char *const RTN[NRATIO] = {"1/2", "1", "2", "3", "3.5"}, *const TMN[NTIME] = {"1/16", "1/8", "1/8.", "1/4"};
+    static const char *const ON[O_COUNT] = {"FM-1", "MIDI", "CROW", "JF", "W/"}, *const CR[CR_COUNT] = {"1/2", "3/4", "1/2E", "3/4E", "TR1", "TR2", "TR3", "TR4"};
+    static const char *const CK[5] = {"OFF", "OUT1", "OUT2", "OUT3", "OUT4"};
+    const wake_t *w = &P.w[ws]; const yuzu_t *z = &P.z[zs]; const dest_t *o = &P.o[os];
+    fill(0, 10, 120, 40, 0);
+    switch (page) {
+    case PG_POND: list(0, "PLAY", HOW[P.how % H_COUNT]); dial(1, "RATE", RATE[P.rate % NRATE], P.rate * 250); list(2, "TWIN", TW[P.twin % TW_COUNT]); dial(3, "DIVE", num(P.dive), P.dive * 10); break;
+    case PG_WAKE:
+        if (!w->rec) { text("AN EMPTY WAKE", 3, 16, 1); text("REC, THEN SWIM", 3, 27, 2); break; }
+        list(0, "LEN", len_name(L.rec ? 8 : w->n)); dial(1, "DRFT", plus(w->drift - 4), w->drift * 125); dial(2, "PULL", num(w->pull), w->pull * 10);
+        dial(3, "FADE", w->fade ? num(w->fade) : "OFF", w->fade * 1000 / 32); break;
+    case PG_YUZU:
+        if (!z->on) { text("NO YUZU HERE", 3, 16, 1); text("LFO DROPS ONE", 3, 27, 2); break; }
+        list(0, "DOES", z->key ? "KEY" : "BELL");
+        if (z->key) dial(1, "BY", plus(z->by - 12), (z->by - 1) * 1000 / 22); else dial(1, "NOTE", notename(note_midi(z->note + notes_n())), z->note * 1000 / 28);
+        list(2, "GOES", z->goes ? "DRIFT" : "MOOR"); dial(3, "VEL", num(z->vel), z->vel * 8); break;
+    case PG_HARM: list(0, "ROOT", NN[(P.root + L.key) % 12]); list(1, "SCL", SCN[P.scale % NSCALE]); list(2, "STCK", STN[P.stack % NSTACK]); list(3, "LEAD", P.lead ? "ON" : "OFF"); break;
+    case PG_VOICE: dial(0, "TONE", num(P.tone[vs]), P.tone[vs] * 10); list(1, "RTIO", RTN[P.ratio[vs] % NRATIO]); dial(2, "ATK", num(P.atk[vs]), P.atk[vs] * 10); dial(3, "DEC", num(P.dec[vs]), P.dec[vs] * 10); break;
+    case PG_WATER: dial(0, "ECHO", num(P.echo), P.echo * 10); list(1, "TIME", TMN[P.time % NTIME]); dial(2, "FDBK", num(P.fdbk), P.fdbk * 10); dial(3, "RVRB", num(P.rvrb), P.rvrb * 10); break;
+    case PG_OUT:
+        list(0, "OUT", ON[o->out % O_COUNT]);
+        if (o->out == O_CROW) list(1, "OUTS", CR[o->och % CR_COUNT]); else if (o->out != O_FM1) list(1, o->out == O_MIDI ? "CH" : "VOIC", o->och ? num(o->och) : "ANY");
+        if (o->out == O_MIDI || o->out == O_JF || (o->out == O_CROW && (o->och == CR_12E || o->och == CR_34E))) dial(2, "LEN", num(o->len), (o->len - 1) * 1000 / 63);
+        dial(3, "VEL", num(o->vel), o->vel * 8); break;
+    case PG_CLOCK: dial(0, "BPM", num(P.bpm), (P.bpm - 40) * 1000 / 180); list(1, "MCLK", P.mclk ? "ON" : "OFF"); list(2, "CCLK", CK[P.cclk % 5]); list(3, "IN 1", P.cin ? "CLK" : "OFF"); break;
+    case PG_SETUP: list(0, "HOST", host_on ? "ON" : host_wants ? "..." : "OFF"); list(1, "INK", num(P.ink + 1)); break;
+    default: break;
+    }
+    dash(50);
+}
+static void harm_pic(void)                                     /* each bird over its reed, naming the note it is on */
+{
+    int i, q, x, y;
+    bot_ = 90; top_ = 62; reeds(107);
+    for (i = 0; i < 3; i++) if (P.on[i]) {
+        x = lim((int)sx((float)reed_of(i)), 8, 96); y = 62 + (2 - i) * 10;
+        for (q = y + 7; q < 92; q += 2) px(x, q, 3);
+        spr(hop_[i] > 0 ? S_HOP : S_BIRD, x - 2, y - (hop_[i] > 0 ? 2 : 0), 0, vi(i));
+        text(notename(L.midi[i]), x + 6, y - 1, vi(i));
+    }
+}
+static void out_pic(void)                                      /* the three on its back, each to where it plays */
+{
+    static const char *const ON[O_COUNT] = {"FM-1", "MIDI", "CROW", "JF", "W/"};
+    static const uint8_t LX[3] = {4, 41, 78};
+    int i, k;
+    spr(S_STAND, 30, 68, 0, 0); fill(0, 108, 120, 1, 1);
+    for (i = 0; i < 3; i++) {
+        const char *n = ON[P.o[i].out % O_COUNT];
+        int x = 39 + i * 8, y = 70 - (hop_[i] > 0 ? 3 : 0), on = os == i, x0 = LX[i] + 5;
+        if (P.on[i]) spr(hop_[i] > 0 ? S_HOP : S_BIRD, x, y + (i == 0), 0, vi(i));
+        if (on) inv(n, LX[i], 53, vi(i)); else text(n, LX[i], 53, P.ink == INK_MOSAIC ? vi(i) : 2);
+        for (k = 0; k <= 12; k += 2) px(x0 + (x + 1 - x0) * k / 12, 62 + (y - 3 - 62) * k / 12, on ? 1 : 2);
+    }
+    { const char *n = ON[P.o[V_YOU].out % O_COUNT]; if (os == 3) inv(n, 94, 88, 1); else text(n, 94, 88, 2); }
+    for (k = 0; k < 4; k++) px(89 + k, 82 + k, 2);
+}
+static void panel(void)
+{
+    static const char *const WN[NWK] = {"WAKE A", "WAKE B", "WAKE C"}, *const ONM[4] = {"BIRD 1", "BIRD 2", "BIRD 3", "YOU"};
+    char nm[8], yz[9] = "YUZU 1/6";
+    chord_name(nm);
+    switch (page) {
+    case PG_POND:
+        if (show_t > 0) { pond_view(49, 109, 1); dials(); } else pond_view(9, 109, 1);
+        head(nm, 0); foot("POND", "WAKE", "YUZU", 0); break;
+    case PG_WAKE:
+        pond_view(49, 109, 0); dials();
+        if (L.wake != ws + 1 && !L.rec) path(&P.w[ws]);
+        fill(0, 106, 120, 3, 0);
+        if (L.rec == ws + 1) fill(0, 107, L.n * 120 / WMAX, 1, 1); else if (L.wake == ws + 1 && L.n) fill(0, 107, (L.at + 1) * 120 / L.n, 1, 1);
+        head(L.rec ? "WAKE REC" : WN[ws], 0); foot("POND", "WAKE", "YUZU", 1); break;
+    case PG_YUZU:
+        pond_view(49, 109, 0); dials(); yz[5] = (char)('1' + zs);
+        if (P.z[zs].on) frame(rd(sx(L.zx[zs] < 0 ? P.z[zs].x : L.zx[zs])) - 6, rd(sy(P.z[zs].y)) - 7, 13, 13, (int)(tt * 3.f) & 1 ? 1 : 2);
+        head(yz, 0); foot("POND", "WAKE", "YUZU", 2); break;
+    case PG_HARM: dials(); harm_pic(); head(nm, 0); foot("HARMONY", "VOICE", "WATER", 0); break;
+    case PG_VOICE: pond_view(49, 109, 1); dials(); head(vs ? "YOU" : "THE BIRDS", 0); foot("HARM", "VOICE", "WATER", 1); break;
+    case PG_WATER: pond_view(49, 109, 1); dials(); head(nm, 0); foot("HARM", "VOICE", "WATER", 2); break;
+    case PG_OUT: dials(); out_pic(); head(ONM[os], 0); foot("OUT", "CLOCK", "SETUP", 0); break;
+    case PG_CLOCK: pond_view(49, 109, 1); dials(); head("CLOCK", 0); foot("OUT", "CLOCK", "SETUP", 1); break;
+    case PG_SETUP:
+        pond_view(49, 109, 0); dials();
+        text(INKN[P.ink % NINK], 66, 25, 2); inv(crow_here ? "CROW HERE" : host_on ? "NO CROW" : "HOST IS OFF", 3, 100, 2);
+        head("SETUP", 0); foot("OUT", "CLOCK", "SETUP", 2); break;
+    default:
+        mark();
+        if (about_t > 2.5f) {
+            const char *n = num(host_cpu);
+            fill(0, 99, 120, 21, 0); fill(0, 100, 120, 1, 1);
+            text("CARPINCHO", 2, 103, 1); text(CP_BUILD, 120 - tw(CP_BUILD), 103, 2); text("THEO DAINIS", 2, 112, 2);
+            text("%", 115, 112, 2); text(n, 114 - tw(n), 112, 2); text("LOAD", 73, 112, 2);
+        }
+    }
+}
+static void lights(void)
+{
+    int i, c = rd(X_), o = shift_c();
+    for (i = 0; i < 16; i++) { int v, k = o + i; led_key[WK[i]] = 0; for (v = 0; v < 3; v++) if (P.on[v] && reed_of(v) == k) led_key[WK[i]] = 1; if (k == c) led_key[WK[i]] = 2; }
+    for (i = 0; i < 4; i++) { led_key[BK[i]] = mv[i] ? 2 : 1; led_key[BK[4 + i]] = P.on[i] ? 2 : 0; }
+    for (i = 0; i < NWK; i++) led_key[BK[8 + i]] = L.wake == i + 1 ? 2 : L.rec == i + 1 ? ((int)(tt * 4.f) & 1 ? 2 : 0) : P.w[i].rec ? 1 : 0;
+    for (i = 0; i < B_COUNT; i++) led_btn[i] = 1;
+    { static const uint8_t PB[9] = {B_HOME, B_SEQ, B_ARP, B_SEL, B_EDIT, B_FX, B_ENV, B_GLO, B_GLO}; if (page < PG_ABOUT) led_btn[PB[page]] = 2; }
+    if (playing) led_btn[B_PLAY] = 2;
+    if (L.rec) led_btn[B_REC] = 2;
+}
+static void move(void)                                         /* a thirtieth of a second */
+{
+    const float dt = 1.f / 30.f;
+    float want = mv[MV_DIVE] ? 1.f : (float)P.dive * 0.01f, dx, dy;
+    int i;
+    tt += dt; if (tt > 60000.f) tt = 0;
+    X_ = L.x; Y_ = L.y; dx = L.tx - X_; dy = L.ty - Y_;
+    if (dx > 0.02f) dir_ = 1; else if (dx < -0.02f) dir_ = -1;
+    moving = dx * dx + dy * dy > 0.0625f;
+    dive_ += (want - dive_) * 0.25f;
+    for (i = 0; i < 9; i++) if (rg[i].on) { rg[i].r += dt * 13.f; if (rg[i].r > (rg[i].v < 3 ? 8.f : rg[i].v == V_BELL ? 30.f : 24.f)) rg[i].on = 0; }
+    for (i = 0; i < 5; i++) if (hop_[i] > 0) hop_[i] -= dt * 40.f;
+    for (i = 0; i < NYZ; i++) if (zhit[i] > 0) zhit[i] -= dt * 16.f;
+    for (i = 0; i < 4; i++) { if (knob_t[i] > 0) knob_t[i] -= dt; if (mv_t[i] < 9.f) mv_t[i] += dt; }
+    if (show_t > 0) show_t -= dt;
+    if (msg_t > 0) msg_t -= dt;
+    if (un_t > 0) un_t -= dt;
+    if (evw - evr > 32u) evr = evw - 32u;
+}
+static void heard(void)                                        /* what sounded since the last picture: rings, and a bird hops */
+{
+    while (evr != evw) {
+        const ev_t *e = &evq[evr++ & 31u];
+        int k = (int)(rgn % 9u);
+        if (e->v < 5) hop_[e->v] = 7;
+        if (e->v == V_BELL) zhit[e->vel % NYZ] = 12;
+        if (e->v < 3 && e->vel <= 75) continue;
+        rg[k].x = sx(e->x); rg[k].y = sy(e->y); rg[k].r = e->v < 3 ? 1.f : e->v == V_BELL ? 2.f : 6.f; rg[k].v = e->v; rg[k].on = 1; rgn++;
+    }
+}
+#ifdef CP_WIDE
+static void way(int i, float *x, float *y) { float a = (float)i / 200.f; *x = 20.f + 80.f * (0.5f - 0.5f * fcos(a * 15.708f)); *y = 20.f + a * 82.f; }
+static void site_view(void)                                    /* the site's own pictures, by the same hand */
+{
+    float x, y, x2, y2; int i, n;
+    switch (ui_view) {
+    case UV_BARE: pond_view(0, 120, 1); break;
+    case UV_WIDE: pond_view(-6, 100, 1); break;
+    case UV_BOOT: boot_t += 1.f / 30.f; if (!boot_view(boot_t)) boot_t = 0.001f; break;
+    case UV_MARK: mark(); break;
+    case UV_LOGO: water(8, 112); ring(60, 60, 8.f + (float)((int)(tt * 9.f) % 30), V_B1, 0, 120); spr(S_STAND, 31, 36, 0, 0); legs(71, tt * 4.f); three(40, 38); break;
+    case UV_HUB:
+        water(4, 116); ring(60, 58, 46.f, V_BELL, 0, 86); spr(S_STAND, 31, 20, 0, 0); legs(55, tt * 4.f); three(40, 22);
+        spr(S_YUZU, 16, 52, 0, 0); fill(14, 58, 11, 1, 2); spr(S_YUZU, 98, 66, 0, 0); fill(96, 72, 11, 1, 2); fill(0, 86, 120, 34, 0);
+        for (i = 0; i < 9; i++) glyph("CARPINCHO"[i], 7 + i * 12, 92, 1, 2);
+        text("STEER ONE ANIMAL", 13, 110, 2); break;
+    default:                                                   /* the install: the wake behind it is how much is written */
+        water(0, 120); n = (int)(ui_prog * 200.f);
+        for (i = 1; i < 200; i++) { way(i, &x, &y); if (i < n) { pf(x, y, 1); pf(x, y + 1.f, i % 8 < 6); pf(x + 1.f, y, 1); } else if (i % 5 == 0) pf(x, y, 3); }
+        way(n, &x, &y); way(n + 2, &x2, &y2); dive_ = ui_fail ? 1.f : 0;
+        beast(x, y, x2 >= x ? 1 : -1, ui_prog > 0 && ui_prog < 1.f, 0);
+    }
+}
+#endif
+#ifdef CP_WIDE
+void ui_point(float x, float y)                                /* the browser: point at the pond, in the picture's dots */
+{
+    float c = (x * 120.f / (float)W - 6.f) / 5.1f, r = ((float)bot_ - y) * (DEG - 1) / (float)(bot_ - top_);
+    if (page != PG_HARM && page != PG_OUT && page != PG_ABOUT) { woke(); run_cmd(C_TO | (uint32_t)lim(rd(c), 0, DEG - 1) << 6 | (uint32_t)lim(rd(r), 0, DEG - 1)); }
+}
+#endif
+void ui_draw(void)
+{
+    int i;
+    move();
+    if (!bot_) { top_ = 22; bot_ = 90; }
+    heard();
+#ifdef CP_WIDE
+    W = ui_view == UV_WIDE ? 240 : 120;
+#endif
+    for (i = 0; i < FB_N; i++) fb[i] = 0;
+    if (page == PG_ABOUT) about_t += 1.f / 30.f;
+    idle_t = page == PG_POND && !playing && !L.wake ? idle_t + 1.f / 30.f : 0;
+    if (ui_view == UV_PANEL) {
+        if (boot_t > 0) { boot_t += 1.f / 30.f; if (!boot_view(boot_t)) boot_t = 0; }
+        else if (idle_t > 60.f) still_view(idle_t - 60.f);
+        else panel();
+    }
+#ifdef CP_WIDE
+    else site_view();
+#endif
+    lights();
+}

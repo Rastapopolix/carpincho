@@ -1,0 +1,219 @@
+/* SPDX-License-Identifier: GPL-3.0-only
+ * The pond: where it swims, the chord and the melody there, wakes and yuzu. Only the audio calls in here. */
+#include "carpincho.h"
+#ifndef CP_POOL
+#define CP_POOL
+#endif
+#ifndef CP_PUBLISH
+#define CP_PUBLISH() __asm__ volatile("" ::: "memory")
+#endif
+pond_t P CP_POOL;
+volatile live_t L;
+volatile uint8_t mv[MV_COUNT];
+ev_t evq[32]; volatile uint32_t evw;
+const uint8_t RATE16[NRATE] = {8, 4, 3, 2, 1};
+const uint8_t SCALE[NSCALE][8] = {                             /* [0]: how many; MIN DOR MAJ PENT HIRA PHR LYD WHOL */
+    {7, 0, 2, 3, 5, 7, 8, 10}, {7, 0, 2, 3, 5, 7, 9, 10}, {7, 0, 2, 4, 5, 7, 9, 11}, {5, 0, 3, 5, 7, 10},
+    {5, 0, 2, 3, 7, 8}, {7, 0, 1, 3, 5, 7, 8, 10}, {7, 0, 2, 4, 6, 7, 9, 11}, {6, 0, 2, 4, 6, 8, 10}};
+static const uint8_t STACK[NSTACK][3] = {{0, 2, 4}, {0, 3, 6}, {0, 4, 8}, {0, 4, 9}, {0, 1, 4}};
+static uint32_t s16, seed;
+static int px_, py_, hx_, spill_, was_hold;
+static float ox_, oy_;                                         /* how far your hand has moved a wake */
+static uint32_t wat, wround; static uint8_t inside[NYZ], led[3];
+
+static uint32_t rnd_(uint32_t n) { seed ^= seed << 13; seed ^= seed >> 17; seed ^= seed << 5; return (seed >> 8) % n; }
+static float lim_(float v) { return v < 0 ? 0 : v > DEG - 1 ? DEG - 1 : v; }
+static int rd_(float v) { return (int)(v + 0.5f); }
+int note_midi(int d)
+{
+    const uint8_t *s = SCALE[P.scale % NSCALE];
+    int m = 36 + (P.root + L.key) % 12 + 12 * (d / s[0]) + s[1 + d % s[0]];
+    while (m > 96) m -= 12;
+    return m;
+}
+static int twin_(void) { return mv[MV_TWIN] ? (P.twin ? TW_OFF : TW_SIDE) : P.twin; }
+static int how_(void) { return mv[MV_SPILL] ? H_SPILL : P.how; }
+/* the chord's column: yours, or the twin's when it swims at your SIDE; HOLD keeps the one it was pressed on */
+static int col_(void)
+{
+    int c = rd_(L.x);
+    if (twin_() == TW_SIDE) c = DEG - 1 - c;
+    if (mv[MV_HOLD]) { if (!was_hold) { was_hold = 1; hx_ = c; } return hx_; }
+    was_hold = 0;
+    return c;
+}
+/* the melody, an octave over the chord's own rows; the twin in the DEEP takes it from your column, against your hand */
+static int mel_(void) { return (twin_() == TW_DEEP ? DEG - 1 - rd_(L.x) : rd_(L.y)) + SCALE[P.scale % NSCALE][0]; }
+static int abs_(int v) { return v < 0 ? -v : v; }
+/* LEAD: each bird goes to the nearest note of the new chord, whichever way round moves the three of them least */
+static void lead_(void)
+{
+    static const uint8_t PERM[6][3] = {{0, 1, 2}, {0, 2, 1}, {1, 0, 2}, {1, 2, 0}, {2, 0, 1}, {2, 1, 0}};
+    int raw[3], got[3], best = 1 << 20, i, k, n;
+    for (i = 0; i < 3; i++) raw[i] = note_midi(L.chord[i]);
+    if (!P.lead) { for (i = 0; i < 3; i++) L.midi[i] = led[i] = (uint8_t)raw[i]; return; }
+    for (k = 0; k < 6; k++) {
+        int sum = 0;
+        for (i = 0; i < 3; i++) {
+            n = raw[PERM[k][i]];
+            while (n - led[i] > 6) n -= 12;
+            while (led[i] - n > 6) n += 12;
+            while (n < 48) n += 12;
+            while (n > 79) n -= 12;
+            got[i] = n; sum += abs_(n - led[i]);
+        }
+        if (got[0] == got[1] || got[1] == got[2] || got[0] == got[2]) sum += 99;
+        if (sum < best) { best = sum; for (i = 0; i < 3; i++) L.midi[i] = (uint8_t)got[i]; }
+    }
+    for (i = 0; i < 3; i++) led[i] = L.midi[i];
+}
+static void look(void)                                         /* the chord and the melody where it is now */
+{
+    int i, c = col_();
+    for (i = 0; i < 3; i++) L.chord[i] = (uint8_t)(c + STACK[P.stack % NSTACK][i]);
+    lead_();
+    L.midi[V_YOU] = (uint8_t)note_midi(mel_());
+}
+static void ring_(int v, int vel, float x, float y)
+{
+    ev_t *e = &evq[evw & 31u];
+    e->v = (uint8_t)v; e->vel = (uint8_t)vel; e->x = x; e->y = y;
+    CP_PUBLISH(); evw++;
+}
+static void hit(int v, int lvl, note_fn out)                   /* lvl: 0..100 of its VEL */
+{
+    if (!P.on[v]) return;
+    if (v < 3) { int d = L.chord[v]; while (d > DEG - 1) d -= SCALE[P.scale % NSCALE][0]; ring_(v, lvl, (float)d, L.y); }
+    else ring_(v, lvl, L.x, L.y);
+    out(v, L.midi[v], P.o[v].vel * lvl / 100 < 1 ? 1 : P.o[v].vel * lvl / 100);
+}
+void eng_boot(void)
+{
+    int i;
+    L.x = L.tx = 7; L.y = L.ty = 9; L.key = L.wake = L.rec = 0; L.at = L.n = 0;
+    s16 = wat = wround = 0; seed = 0xCA2B1u; px_ = 7; py_ = 9; spill_ = was_hold = 0; ox_ = oy_ = 0; evw = 0;
+    led[0] = 57; led[1] = 60; led[2] = 64;
+    for (i = 0; i < MV_COUNT; i++) mv[i] = 0;
+    for (i = 0; i < NYZ; i++) { inside[i] = 0; L.zx[i] = -1; }
+    look();
+}
+void eng_start(void) { s16 = wat = wround = 0; spill_ = 0; L.key = 0; }
+void eng_nudge(int dx, int dy)
+{
+    if (L.wake && !L.rec) { ox_ += (float)dx; oy_ += (float)dy; ox_ = ox_ > 21.f ? 21.f : ox_ < -21.f ? -21.f : ox_; oy_ = oy_ > 21.f ? 21.f : oy_ < -21.f ? -21.f : oy_; }
+    L.tx = lim_((float)(rd_(L.tx) + dx)); L.ty = lim_((float)(rd_(L.ty) + dy));
+}
+void eng_to(int x, int y) { eng_nudge(x < 0 ? 0 : x - rd_(L.tx), y < 0 ? 0 : y - rd_(L.ty)); }
+void eng_wake(int k)                                           /* start it, or stop the one that swims */
+{
+    if (L.rec) return;
+    if (L.wake == k + 1 || !P.w[k].rec) { L.wake = 0; return; }
+    L.wake = (uint8_t)(k + 1); wat = wround = 0; ox_ = oy_ = 0;
+}
+void eng_rec(int k)                                            /* record; again: close the loop on the half bar, and play it */
+{
+    wake_t *w = &P.w[k];
+    if (!L.rec) { w->rec = w->n = 0; L.wake = 0; L.rec = (uint8_t)(k + 1); L.n = 0; return; }
+    w = &P.w[L.rec - 1];
+    if (w->rec) while (w->rec & 7u) { w->xy[w->rec][0] = w->xy[w->rec - 1][0]; w->xy[w->rec][1] = w->xy[w->rec - 1][1]; w->rec++; }
+    w->n = w->rec;
+    L.wake = w->rec ? L.rec : 0; L.rec = 0; wat = wround = 0; ox_ = oy_ = 0;
+}
+static void swim_wake(void)
+{
+    const wake_t *w = &P.w[L.wake - 1];
+    uint32_t n = w->n ? w->n : 8u, i, h;
+    int a;
+    if (!w->rec) { L.wake = 0; return; }
+    if (wat >= n) { wat = 0; wround++; }
+    if (w->fade && wround >= w->fade) { L.wake = 0; return; }  /* the water is flat again */
+    i = wat % w->rec;
+    L.at = (uint16_t)wat; L.n = (uint16_t)n; wat++;
+    ox_ -= ox_ * (float)w->pull * 0.005f; oy_ -= oy_ * (float)w->pull * 0.005f;
+    h = (i * 2654435761u) >> 24;                               /* FADE: more strokes lost each time round */
+    if (w->fade && h * w->fade < wround * 256u) return;
+    a = ((int)w->xy[i][0] + ((int)w->drift - 4) * (int)(wround % DEG)) % DEG;
+    if (a < 0) a += DEG;
+    L.tx = lim_((float)a + ox_); L.ty = lim_((float)w->xy[i][1] + oy_);
+}
+static void yuzus(note_fn out)                                 /* rung, once, on the way in */
+{
+    int i;
+    for (i = 0; i < NYZ; i++) {
+        const yuzu_t *z = &P.z[i];
+        float dx, dy, q;
+        if (!z->on) { inside[i] = 0; L.zx[i] = -1; continue; }
+        if (L.zx[i] < 0 || !z->goes) L.zx[i] = z->x;
+        dx = L.zx[i] - L.x; dy = (float)z->y - L.y; q = dx * dx + dy * dy;
+        if (q > 5.f) inside[i] = 0;
+        if (q > 2.9f || inside[i]) continue;
+        inside[i] = 1;
+        ring_(V_BELL, i, L.zx[i], z->y);
+        if (z->key) { L.key = (uint8_t)((L.key + z->by) % 12u); look(); }   /* (BY is + 12 already) */
+        else { L.midi[V_BELL] = (uint8_t)note_midi(z->note + SCALE[P.scale % NSCALE][0]); out(V_BELL, L.midi[V_BELL], z->vel); }
+    }
+}
+void eng_step(note_fn out)
+{
+    uint32_t s = s16++, r = RATE16[P.rate % NRATE];
+    int q = s % r == 0, moved, i;
+    if (L.rec) {
+        wake_t *w = &P.w[L.rec - 1];
+        w->xy[w->rec][0] = (uint8_t)rd_(L.tx); w->xy[w->rec][1] = (uint8_t)rd_(L.ty);
+        L.n = ++w->rec;
+        if (w->rec >= WMAX) eng_rec(0);
+    } else if (L.wake) swim_wake();
+    for (i = 0; i < NYZ; i++) if (P.z[i].on && P.z[i].goes && L.zx[i] >= 0) { L.zx[i] += 0.0625f; if (L.zx[i] > DEG - 1) L.zx[i] = 0; }
+    look();
+    moved = rd_(L.x) != px_; px_ = rd_(L.x); py_ = rd_(L.y);
+    switch (how_()) {
+    case H_CHORD:
+        if (q && (s % (r * 2u) == 0 || moved)) for (i = 0; i < 3; i++) hit(i, 80, out);
+        if (q) hit(V_YOU, 100, out);
+        break;
+    case H_SPILL:
+        if (s % (r * 4u) == 0) spill_ = 3;
+        if (spill_ > 0) { i = 3 - spill_--; hit(i, 80, out); }
+        if (q) hit(V_YOU, 100, out);
+        break;
+    case H_LINE:
+        if (q) { i = (int)(s / r % 4u); hit(i, i < 3 ? 80 : 100, out); }
+        break;
+    default:
+        if (q) {
+            i = (int)rnd_(5);
+            if (i == 3) L.midi[V_YOU] = (uint8_t)note_midi(mel_() + (int)rnd_(3));
+            if (i < 4) hit(i, i < 3 ? 70 : 100, out);
+        }
+    }
+    yuzus(out);
+}
+void eng_run(float dt, int playing, note_fn out)
+{
+    float k = dt * 6.2f, dx = L.tx - L.x, dy = L.ty - L.y;
+    if (k > 1.f) k = 1.f;
+    L.x += dx * k; L.y += dy * k;
+    if (playing) return;
+    if (dx * dx < 0.16f && dy * dy < 0.16f) {                  /* stopped: heard where it arrives */
+        int x = rd_(L.x), y = rd_(L.y), m = x != px_, i;
+        if (!m && y == py_) return;
+        px_ = x; py_ = y; look();
+        if (m) for (i = 0; i < 3; i++) hit(i, 80, out);
+        hit(V_YOU, 100, out);
+        yuzus(out);
+    }
+}
+static int has(const int *iv, int n) { return iv[0] == n || iv[1] == n; }
+int chord_name(char *b)
+{
+    static const char NN[] = "C C#D D#E F F#G G#A A#B ";
+    int r = note_midi(L.chord[0]), iv[2], n = 0;
+    const char *t;
+    iv[0] = (note_midi(L.chord[1]) - r + 48) % 12; iv[1] = (note_midi(L.chord[2]) - r + 48) % 12;
+    b[n++] = NN[r % 12 * 2]; if (NN[r % 12 * 2 + 1] != ' ') b[n++] = NN[r % 12 * 2 + 1];
+    t = has(iv, 3) && has(iv, 6) ? "DIM" : has(iv, 3) ? "M" : has(iv, 4) && has(iv, 8) ? "+" : has(iv, 4) ? "" :
+        has(iv, 5) && has(iv, 10) ? "4TH" : has(iv, 7) && has(iv, 2) ? "5/9" : has(iv, 7) ? "5" : has(iv, 2) ? "2" : "";
+    while (*t) b[n++] = *t++;
+    b[n] = 0;
+    return n;
+}

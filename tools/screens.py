@@ -1,0 +1,61 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-only
+"""The site's pictures, drawn by the firmware's own code: docs/img/screen-*.png, the icon, the hub's card, the link
+preview; and build/sheet.png, all of them side by side, to look over."""
+import pathlib, subprocess
+from PIL import Image
+R = pathlib.Path(__file__).resolve().parents[1]; B = R / "build"; (B / "shots").mkdir(parents=True, exist_ok=True)
+C = r'''
+#include "out.h"
+#include "ui.h"
+#include <stdio.h>
+static int16_t mem[SYN_MEM / 2]; void host_midi(uint32_t p) { (void)p; }
+static int fr;
+static void go(int ms) { for (ms = ms * 441 / 320; ms > 0; ms--) { run_block(32); if (++fr % 46 == 0) ui_draw(); } }
+static void shot(const char *n) { char p[99]; int i, w = ui_view == UV_WIDE ? 240 : 120, h = ui_view == UV_WIDE ? 100 : 120; FILE *f; uint32_t c; ui_draw(); sprintf(p, "build/shots/%s.ppm", n); f = fopen(p, "wb"); fprintf(f, "P6 %d %d 255\n", w, h);
+  for (i = 0; i < w * h; i++) { c = ui_pal(fb[i]); fputc((c >> 11) * 255 / 31, f); fputc((c >> 5 & 63) * 255 / 63, f); fputc((c & 31) * 255 / 31, f); } fclose(f); }
+static void press(int b) { ui_btn(b, 1); ui_btn(b, 0); }
+static void at(int x, int y) { run_cmd(C_TO | (uint32_t)x << 6 | (uint32_t)y); }
+int main(void)
+{
+    syn_boot(44100, mem, sizeof mem); run_boot(44100); eng_boot(); out_boot(); crow_here = 1; ui_boot();
+    { int i; for (i = 0; i < 8; i++) ui_draw(); shot("boot-1"); for (i = 0; i < 32; i++) ui_draw(); shot("boot-2"); for (i = 0; i < 15; i++) ui_draw(); shot("boot-3"); for (i = 0; i < 38; i++) ui_draw(); shot("screen-boot"); }
+    press(B_HOME); press(B_PLAY); at(9, 12); go(2300); at(12, 9); go(700); shot("screen-pond");
+    ui_enc(K_2, -1); go(300); shot("screen-dials"); ui_enc(K_2, 1); go(3000);
+    press(B_SEL); go(1500); shot("screen-harmony");
+    press(B_SEQ); ui_key(20, 1); go(3300); shot("screen-wake"); ui_key(20, 1); go(300);
+    press(B_ARP); go(600); shot("screen-yuzu"); press(B_ARP); go(400); shot("yuzu-2");
+    P.o[0].out = P.o[1].out = O_JF; P.o[2].out = O_WS; P.o[3].out = O_CROW; press(B_ENV); press(B_ENV); press(B_ENV); press(B_ENV); go(900); shot("screen-out");
+    press(B_HOME); go(2500); P.twin = TW_SIDE; at(6, 14); go(500); shot("screen-twin"); P.twin = TW_DEEP; go(900); shot("twin-deep"); P.twin = 0;
+    at(14, 10); go(900); ui_key(1, 1); go(800); shot("screen-dive"); ui_key(1, 0); go(900);
+    press(B_EDIT); go(300); shot("screen-voice"); press(B_FX); go(300); shot("screen-water"); press(B_GLO); go(300); shot("screen-clock"); press(B_GLO); go(1500); shot("screen-setup");
+    ui_btn(B_SAVE, 1); press(B_HOME); ui_btn(B_SAVE, 0); shot("mark"); go(3000); host_cpu = 31; shot("screen-about");
+    press(B_HOME); P.ink = 6; go(2000); shot("screen-mosaic"); press(B_SEL); go(900); shot("mosaic-harmony"); press(B_ENV); go(900); shot("mosaic-out"); press(B_HOME); P.ink = 7; go(900); shot("screen-day"); P.ink = 0;
+    ui_view = UV_WIDE; go(900); shot("wide"); ui_view = UV_BARE; go(300); shot("bare"); ui_view = UV_INSTALL; ui_prog = .45f; shot("install"); ui_fail = 1; shot("install-fail"); ui_view = UV_HUB; shot("hub"); ui_view = UV_LOGO; shot("logo"); ui_view = 0;
+    press(B_PLAY); go(63000); shot("still-1"); go(5000); shot("still-2"); go(4500); shot("still-3");
+    return 0;
+}
+'''
+(B / "shots.c").write_text(C)
+SRC = [str(R / "src" / f) for f in ("engine.c", "synth.c", "out.c", "run.c", "ui.c")]
+subprocess.run(["gcc", "-g", "-w", "-DCP_WIDE", "-I" + str(R / "src"), "-fsanitize=address,undefined", str(B / "shots.c"), *SRC, "-o", str(B / "shots_")], check=True)
+subprocess.run([str(B / "shots_")], check=True, cwd=R)
+im = {p.stem: Image.open(p).convert("RGB") for p in sorted((B / "shots").glob("*.ppm"))}
+D = R / "docs/img"; D.mkdir(parents=True, exist_ok=True)
+for n, i in im.items():
+    if n.startswith("screen-"): i.quantize(16).save(D / f"{n}.png", optimize=True)
+big = lambda i, k: i.resize((i.width * k, i.height * k), 0)
+im["mark"].quantize(8).save(D / "mark.png", optimize=True)
+big(im["hub"], 8).quantize(8).save(D / "hub-card.png", optimize=True)
+o = Image.new("RGB", (1200, 630)); w = big(im["wide"], 5); o.paste(w.crop((0, 0, 1200, 500)), (0, 65)); o.quantize(8).save(D / "og.png", optimize=True)
+ic = Image.new("RGB", (28, 28))                          # the head and shoulders, as the design's icon
+SP = (R / "src/sprites.h").read_text().split("/* stand */")[1].split("},")[0]
+for j, r in enumerate([x.split('"')[1] for x in SP.strip().splitlines()][:25]):
+    for i in range(31, min(58, len(r))):
+        if r[i] == "#": ic.putpixel((i - 31, j + 1), (139, 194, 255))
+for x in range(28):
+    if x % 7 < 5: ic.putpixel((x, 26), (139, 194, 255))
+big(ic, 4).quantize(4).save(D / "icon.png", optimize=True)
+s = Image.new("RGB", (8 * 250, (len(im) + 7) // 8 * 262), (60, 60, 60))
+for k, (n, i) in enumerate(im.items()): s.paste(i.resize((240, 240 * i.height // i.width), 0), (k % 8 * 250 + 5, k // 8 * 262 + 5))
+s.save(B / "sheet.png"); print(" ".join(im))
