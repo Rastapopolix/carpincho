@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
-"""The site's pictures, drawn by the firmware's own code: docs/img/screen-*.png, the icon, the hub's card, the link
+"""The site's pictures, drawn by the firmware's own code: docs/img/screen-*.png, the hub's card, the link
 preview; and build/sheet.png, all of them side by side, to look over."""
 import pathlib, subprocess
 from PIL import Image
@@ -13,7 +13,7 @@ static int16_t mem[SYN_MEM / 2]; void host_midi(uint32_t p) { (void)p; }
 static int fr;
 static void go(int ms) { for (ms = ms * 441 / 320; ms > 0; ms--) { run_block(32); if (++fr % 46 == 0) ui_draw(); } }
 static void shot(const char *n) { char p[99]; int i, w = ui_view == UV_WIDE ? 240 : 120, h = ui_view == UV_WIDE ? 100 : 120; FILE *f; uint32_t c; ui_draw(); sprintf(p, "build/shots/%s.ppm", n); f = fopen(p, "wb"); fprintf(f, "P6 %d %d 255\n", w, h);
-  for (i = 0; i < w * h; i++) { c = ui_pal(fb[i]); fputc((c >> 11) * 255 / 31, f); fputc((c >> 5 & 63) * 255 / 63, f); fputc((c & 31) * 255 / 31, f); } fclose(f); }
+  for (i = 0; i < w * h; i++) { c = ui_rgb(fb[i]); fputc(c >> 16, f); fputc(c >> 8 & 255, f); fputc(c & 255, f); } fclose(f); }
 static void press(int b) { ui_btn(b, 1); ui_btn(b, 0); }
 static void at(int x, int y) { run_cmd(C_TO | (uint32_t)x << 6 | (uint32_t)y); }
 int main(void)
@@ -48,14 +48,6 @@ big = lambda i, k: i.resize((i.width * k, i.height * k), 0)
 im["mark"].quantize(8).save(D / "mark.png", optimize=True)
 big(im["hub"], 8).quantize(8).save(D / "hub-card.png", optimize=True)
 o = Image.new("RGB", (1200, 630)); w = big(im["wide"], 5); o.paste(w.crop((0, 0, 1200, 500)), (0, 65)); o.quantize(8).save(D / "og.png", optimize=True)
-ic = Image.new("RGB", (28, 28))                          # the head and shoulders, as the design's icon
-SP = (R / "src/sprites.h").read_text().split("/* stand */")[1].split("},")[0]
-for j, r in enumerate([x.split('"')[1] for x in SP.strip().splitlines()][:25]):
-    for i in range(31, min(58, len(r))):
-        if r[i] == "#": ic.putpixel((i - 31, j + 1), (139, 194, 255))
-for x in range(28):
-    if x % 7 < 5: ic.putpixel((x, 26), (139, 194, 255))
-big(ic, 4).quantize(4).save(D / "icon.png", optimize=True)
 s = Image.new("RGB", (8 * 250, (len(im) + 7) // 8 * 262), (60, 60, 60))
 for k, (n, i) in enumerate(im.items()): s.paste(i.resize((240, 240 * i.height // i.width), 0), (k % 8 * 250 + 5, k // 8 * 262 + 5))
 s.save(B / "sheet.png"); print(" ".join(im))

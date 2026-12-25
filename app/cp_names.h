@@ -299,6 +299,7 @@
 #define seed cp_seed
 #define seed_t cp_seed_t
 #define setup cp_setup
+#define shade cp_shade
 #define shift_c cp_shift_c
 #define show_t cp_show_t
 #define sine cp_sine
@@ -335,6 +336,7 @@
 #define ui_pal cp_ui_pal
 #define ui_pond cp_ui_pond
 #define ui_prog cp_ui_prog
+#define ui_rgb cp_ui_rgb
 #define ui_view cp_ui_view
 #define un_at cp_un_at
 #define un_key cp_un_key

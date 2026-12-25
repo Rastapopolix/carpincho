@@ -316,6 +316,7 @@
 #undef seed
 #undef seed_t
 #undef setup
+#undef shade
 #undef shift_c
 #undef show_t
 #undef sine
@@ -352,6 +353,7 @@
 #undef ui_pal
 #undef ui_pond
 #undef ui_prog
+#undef ui_rgb
 #undef ui_view
 #undef un_at
 #undef un_key
