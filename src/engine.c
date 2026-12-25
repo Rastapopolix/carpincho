@@ -128,7 +128,7 @@ static void swim_wake(void)
     if (wat >= n) { wat = 0; wround++; }
     if (w->fade && wround >= w->fade) { L.wake = 0; return; }  /* the water is flat again */
     i = wat % w->rec;
-    L.at = (uint16_t)wat; L.n = (uint16_t)n; wat++;
+    L.at = (uint16_t)wat; L.n = (uint16_t)n; L.round = (uint8_t)(wround % DEG); wat++;
     ox_ -= ox_ * (float)w->pull * 0.005f; oy_ -= oy_ * (float)w->pull * 0.005f;
     h = (i * 2654435761u) >> 24;                               /* FADE: more strokes lost each time round */
     if (w->fade && h * w->fade < wround * 256u) return;

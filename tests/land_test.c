@@ -1,0 +1,31 @@
+/* SPDX-License-Identifier: GPL-3.0-only
+ * The far shore: the same places as Tessera's LANDSCAPE, and what moves it. The sums are of Tessera's own land_place and
+ * land_sky (firmware/src/ui_land.c, develop 2026-12-26), compiled as they are: each shore's thing, where it stands, 120 heights. */
+#include "ui.c"
+#include <stdio.h>
+#include <string.h>
+void host_midi(uint32_t p) { (void)p; }
+static int bad; static int16_t mem[SYN_MEM / 2];
+static void ok(const char *s, int v) { printf("%s %s\n", v ? "ok  " : "FAIL", s); bad |= !v; }
+static void run(int ms) { static int fr; for (ms = ms * 441 / 320; ms > 0; ms--) { run_block(32); if (++fr % 46 == 0) ui_draw(); } }
+static int row(int y, int c) { int x, n = 0; for (x = 0; x < 120; x++) n += fb[y * 120 + x] == c; return n; }
+static int sky(void) { int i, n = 0; for (i = 11 * 120; i < 30 * 120; i++) n += fb[i] != 0; return n; }
+int main(void)
+{
+    static const struct { const char *n; uint32_t sum; } G[] = {{"ESTERO", 0x3C421D0Bu}, {"NIGHT SWIM", 0x33FE552Fu}, {"LONG REEDS", 0xDEBB484Fu}, {"WINTER YUZU", 0x917A131Fu}, {"FLAT WATER", 0x4709CA94u}, {"HERON BAY", 0x10C45614u}, };
+    uint32_t i, q, h; int x, same = 1, a, b;
+    for (i = 0; i < sizeof G / sizeof *G; i++) {
+        land_place(G[i].n); h = 2166136261u;
+        for (q = 0; q < 4; q++) { h = (h ^ ld.el[q]) * 16777619u; h = (h ^ ld.gx[q]) * 16777619u; for (x = 0; x < 120; x++) h = (h ^ (uint8_t)land_sky(x, q)) * 16777619u; }
+        same &= h == G[i].sum;
+    }
+    ok("a name's four shores are Tessera's", same);
+    syn_boot(44100, mem, sizeof mem); run_boot(44100); eng_boot(); out_boot(); ui_boot(); ui_btn(B_HOME, 1); ui_btn(B_HOME, 0); run(300);
+    ok("at home: the first shore, a torii", ld.sec == 0 && ld.el[0] == LE_TORII && row(50, 6) == 120);
+    a = rd(sy(9)); show_t = 5; run(40); b = rd(sy(9)); ok("a knob turned: the dials take the sky, the water stays put", a == b && row(50, 6) == 120); show_t = 0;
+    L.key = 7; run(3000); a = ld.sec; L.key = 2; run(3000); b = ld.sec; L.key = 7; run(3000); ok("a yuzu's key: along the coast, the same shore for the same key", a && ld.sec == a && b); L.key = 0; run(3000); ok("  home again: the torii", ld.sec == 0 && ld.way >= 120.f);
+    run_cmd(C_TO | 15 << 6 | 9); run(4000); a = rd(ld_stars); for (i = 0; i < 40; i++) { run_cmd(C_TO | (i & 1 ? 3u : 18u) << 6 | 9); run(100); } b = rd(ld_stars); ok("the stars come when you stop steering", a >= 18 && b < 10);
+    { float x0, x1; P.w[0].drift = 5; run_cmd(C_WAKE | 0u); if (!playing) run_cmd(C_PLAY); run(9000); x0 = ld_mx; a = ld_ph; run(24000); x1 = ld_mx; ok("the moon goes along with a drifting wake, and fills", x1 > x0 + 15.f && ld_ph > a); }
+    P.ink = INK_DAY; run(3000); a = sky(); ok("by day a sun and no stars", a > 10 && a < 60);
+    puts(bad ? "FAILED" : "the shore: all passed"); return bad;
+}

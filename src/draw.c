@@ -88,6 +88,9 @@ static void foot(const char *a, const char *b, const char *c, int on)
     for (i = 0; i < 3; i++) if (t[i]) { if (i == on) inv(t[i], x, 112, 1); else text(t[i], x, 112, 2); x += tw(t[i]) + 5; }
 }
 
+/* ---- the far shore ---- */
+#include "land.c"
+
 /* ---- the water ---- */
 static float sx(float d) { return (6.f + d * 5.1f) * (float)W / 120.f; }
 static float sy(float d) { return (float)bot_ - (float)(bot_ - top_) * d / (DEG - 1); }
@@ -160,6 +163,15 @@ static void beast(float x, float y, int d, int wake, int ghost)
         spr(up ? S_HOP : S_BIRD, f ? l + 29 - U[i] : l + U[i], t + k + D[i] - (up ? 3 : 0), f, vi(i));
     }
 }
+static void mirror(int n, int l, int y0, int f, int rows, int foot)   /* a sprite's own reflection, rippling as the shore's do */
+{
+    const spr_t *s = &SPR[n];
+    int i, j;
+    for (j = 0; j < rows && y0 + j < foot; j++) {
+        int sh = ((int)ld_rip + j / 2) % 3 - 1;
+        for (i = 0; i < s->w; i++) if (at_(s, i, s->h - 2 - j, f) == '#' && !((l + i + y0 + j) & 1)) px(l + i + sh, y0 + j, 3);
+    }
+}
 static void path(const wake_t *w)
 {
     int i, k;
@@ -175,14 +187,17 @@ static int twin(void) { return mv[MV_TWIN] ? (P.twin ? TW_OFF : TW_SIDE) : P.twi
 static void pond_view(int top, int bot, int reed)
 {
     int i, tn = twin();
-    top_ = top + 13; bot_ = bot - (reed ? 19 : 7);
-    water(top, bot - (reed ? 6 : 0)); rings(top, bot); posts();
+    int H = W > 120 ? 38 : top < 9 ? 46 : 50;                  /* the shore's row: the dials stand where the sky was, the water never moves */
+    top_ = H + 10; bot_ = bot - (reed ? 17 : 7);
+    if (top < 49) land_view(top < 0 ? 0 : top + 1, H, bot - (reed ? 14 : 1)); else fill(0, H, W, 1, vi(2));
+    rings(H, bot); posts();
     if (L.rec || L.wake) path(&P.w[(L.rec ? L.rec : L.wake) - 1]);
     for (i = 0; i < NYZ; i++) if (P.z[i].on) {
         int x = rd(sx(L.zx[i] < 0 ? P.z[i].x : L.zx[i])), y = rd(sy(P.z[i].y));
         spr(S_YUZU, x - 3, y - 4 + (fsin(tt * 1.7f + (float)P.z[i].x) > 0) - (zhit[i] > 6.f ? 2 : 0), 0, 0); fill(x - 4, y + 3, 8, 1, 2);
     }
     if (reed) reeds(bot - 1);
+    if (dive_ < 0.2f) mirror(S_SWIM, rd(sx(X_)) - (dir_ < 0 ? 16 : 17), rd(sy(Y_)) + 6, dir_ < 0, 10, bot - (reed ? 14 : 4));
     if (tn == TW_SIDE) beast(sx(DEG - 1 - X_), sy(Y_), -dir_, moving, 1);
     if (tn == TW_DEEP) beast(sx(X_), sy(DEG - 1 - X_), dir_, moving, 1);
     beast(sx(X_), sy(Y_), dir_, moving, 0);
@@ -228,7 +243,7 @@ static void still_view(float t)
     int i, j; float q;
     while (t >= 14.f) t -= 14.f;
     q = t;
-    water(10, 116); spr(S_STAND, 31, 40, 0, 0); legs(75, tt * 3.f);
+    land_view(0, 52, 118); spr(S_STAND, 31, 40, 0, 0); legs(75, tt * 3.f); mirror(S_STAND, 31, 81, 0, 34, 118);
     for (i = 0; i < 6; i++) {
         float d = q - 1.f - (float)i * 1.1f, f;
         if (d > 0 && q < 9.4f) { f = 1.f - d * 1.4f; if (f < 0) f = 0; spr(f > 0 && (int)(tt * 8.f) & 1 ? S_HOP : S_BIRD, (int)((float)SPOT[i][0] + f * 40.f), (int)((float)SPOT[i][1] - f * 30.f), 0, vi(i % 3)); }
