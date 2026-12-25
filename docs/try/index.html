@@ -25,7 +25,7 @@
 </style>
 <h1 style="margin-top:12px">Try it</h1><p>Switch it on, press PLAY, then point at the pond, or turn SELECT and ALGORITHM: drag up or down. This is the firmware's own code and sound.</p>
 <div id="fm"></div>
-<p class="note" style="margin-top:14px">Shift-click holds a button or a key down. No sound on an iPhone? Turn silent mode off.</p>
+<p class="note" style="margin-top:14px">Shift-click holds a button or a key down: SAVE, then turn SELECT for the other pages. No sound on an iPhone? Turn silent mode off.</p>
 <section><h2>Try this first</h2><ol><li>Press <b>PLAY</b>. Turn <b>SELECT</b>: the birds change chord. Turn <b>ALGORITHM</b>: your melody climbs.</li><li>Hold <b>DIVE</b>, the first key of the top row, then let go.</li><li>Press <b>REC</b>, swim for a bar or two, press <b>REC</b> again. It loops. Steer against it.</li><li>Press <b>LFO</b> to drop a yuzu where you are, and swim back through it.</li><li>Turn <b>PRESETS</b> for another pond.</li></ol></section>
 <section><h2>The top row</h2><dl><dt>1 to 4</dt><dd>DIVE, TWIN, SPILL, HOLD: tap one and it stays, hold one and it ends when you let go</dd><dt>5 to 8</dt><dd>BIRD 1, BIRD 2, BIRD 3, YOU: send that voice off, or call it back</dd><dt>9 to 11</dt><dd>WAKE A, B, C: start a recorded swim, or stop it</dd></dl><p>The bottom row swims to a column. Each control's name shows under the FM-1.</p></section>
 <section><h2>What it would send</h2><p>Press <b>ENV</b>, then turn <b>KNOB 1</b>: MIDI, CROW, JF or W/. The lines show here. A web page can't reach your crow, so you hear the built-in voice.</p><pre id="spy" class="spy">Nothing sent yet.</pre></section>
@@ -38,7 +38,7 @@ WHITE.forEach((k, i) => { key[k] = "SWIM TO " + (i + 1); }); BLACK.forEach((k, i
 let x, poke = () => {}, level = () => {};
 const fm = fm1($("fm"), {
   screen: "The FM-1's screen. Point at the pond, or use the arrow keys, to steer the carpincho.", hint: "Point at the pond to steer",
-  names: { btn: ["WATER", "HARMONY", "OUTPUTS", "YUZU HERE", "VOICE", "CLOCK", "POND", "UNDO, WITH OCT-", "YUZU", "WAKES", "", "A WAKE"], key, knob: ["ACROSS", "NEAR AND FAR", "THE POND"] },
+  names: { btn: ["WATER", "HARMONY", "OUTPUTS", "YUZU HERE", "VOICE", "CLOCK", "POND", "SELECT TURNS THE PAGES, OCT- UNDOES", "YUZU", "WAKES", "", "A WAKE"], key, knob: ["ACROSS", "NEAR AND FAR", "THE POND"] },
   start: () => poke(), button: (b, d) => { poke(); x.btn(b, d); }, key: (k, d) => { poke(); x.key(k, d); }, turn: (i, d) => { poke(); x.enc(i, d); },
   master: (v) => level(v),
 });

@@ -72,6 +72,10 @@ int main(void)
     ui_key(1, 1); for (i = 0; i < 20; i++) ui_draw(); ok("DIVE held: under", mv[MV_DIVE]); ui_key(1, 0); ok("  let go: up", !mv[MV_DIVE]);
     ui_enc(K_SELECT, 3); run_block(32); ok("SELECT swims across", L.tx == 10); ui_enc(K_ALGO, -2); run_block(32); ok("ALGORITHM near and far", L.ty == 7);
     press(B_SEL); ui_enc(K_1, 2); ui_enc(K_1, 2); ok("SEL, KNOB 1: ROOT", P.root == 4); ui_btn(B_SAVE, 1); ui_btn(B_OCTD, 1); ui_btn(B_OCTD, 0); ui_btn(B_SAVE, 0); ok("SAVE and OCT-: one undo for one turn of a knob", P.root == 0);
+#define ON(b) (ui_draw(), led_btn[b] == 2)                      /* its page is up */
+    { int x = L.tx; press(B_HOME); ui_btn(B_SAVE, 1); ui_enc(K_SELECT, 1); run_block(32); ok("SAVE held, SELECT: the next page, the animal stays", ON(B_SEQ) && L.tx == x); ui_enc(K_SELECT, 1); ok("  then YUZU", ON(B_ARP));
+      ui_enc(K_SELECT, 20); ok("  it stops at the last, SETUP", ON(B_GLO)); ui_enc(K_SELECT, -21); ok("  and at the first, POND", ON(B_HOME)); ui_btn(B_SAVE, 0);
+      ui_enc(K_SELECT, 1); run_block(32); ok("  SELECT alone steers again", ON(B_HOME) && L.tx == x + 1); }
     press(B_LFO); ok("LFO drops a yuzu where it swims", P.z[0].on && P.z[0].y == 9); run_cmd(C_TO | 7 << 6 | 9); ms(3000); press(B_LFO); ok("  and takes it out again", !P.z[0].on);
     P.ink = 6; P.o[1].out = O_WS; ui_enc(K_PRESETS, 1); ok("PRESETS: another pond, the ink and the outputs as they were", P.home == 0 && P.ink == 6 && P.o[1].out == O_WS);
     /* the colours: Tessera's inks, or a shade of one over its ground */
