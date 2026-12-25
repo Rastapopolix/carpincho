@@ -22,7 +22,9 @@ for p, (title, desc) in PAGES.items():
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{title}</title>
 <meta name="description" content="{desc}">
-<link rel="icon" href="{up}img/icon.png" type="image/png">
+<link rel="icon" href="{up}img/icon.svg" type="image/svg+xml">
+<link rel="icon" href="{up}img/icon.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="{up}img/icon-180.png">
 <meta property="og:title" content="{title}">
 <meta property="og:description" content="{desc}">
 <meta property="og:image" content="https://rastapopolix.github.io/carpincho/img/og.png">
@@ -30,7 +32,7 @@ for p, (title, desc) in PAGES.items():
 </head>
 <body>
 <div class="wrap">
-<header class="top"><a class="brand" href="{up or "./"}"><img class="pix" src="{up}img/icon.png" width="28" height="28" alt="">CARPINCHO</a><nav aria-label="Pages">{nav}</nav></header>
+<header class="top"><a class="brand" href="{up or "./"}"><img src="{up}img/icon.svg" width="32" height="32" alt="">CARPINCHO</a><nav aria-label="Pages">{nav}</nav></header>
 <main>
 {(R / "web/pages" / ((p or "home") + ".html")).read_text().strip().replace("@UP@", up)}
 </main>

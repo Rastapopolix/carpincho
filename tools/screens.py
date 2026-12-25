@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
-"""The site's pictures, drawn by the firmware's own code: docs/img/screen-*.png, the icon, the hub's card, the link
+"""The site's pictures, drawn by the firmware's own code: docs/img/screen-*.png, the hub's card, the link
 preview; and build/sheet.png, all of them side by side, to look over."""
 import pathlib, subprocess
 from PIL import Image
@@ -48,14 +48,6 @@ big = lambda i, k: i.resize((i.width * k, i.height * k), 0)
 im["mark"].quantize(8).save(D / "mark.png", optimize=True)
 big(im["hub"], 8).quantize(8).save(D / "hub-card.png", optimize=True)
 o = Image.new("RGB", (1200, 630)); w = big(im["wide"], 5); o.paste(w.crop((0, 0, 1200, 500)), (0, 65)); o.quantize(8).save(D / "og.png", optimize=True)
-ic = Image.new("RGB", (28, 28))                          # the head and shoulders, as the design's icon
-SP = (R / "src/sprites.h").read_text().split("/* stand */")[1].split("},")[0]
-for j, r in enumerate([x.split('"')[1] for x in SP.strip().splitlines()][:25]):
-    for i in range(31, min(58, len(r))):
-        if r[i] == "#": ic.putpixel((i - 31, j + 1), (136, 192, 255))
-for x in range(28):
-    if x % 7 < 5: ic.putpixel((x, 26), (136, 192, 255))
-big(ic, 4).quantize(4).save(D / "icon.png", optimize=True)
 s = Image.new("RGB", (8 * 250, (len(im) + 7) // 8 * 262), (60, 60, 60))
 for k, (n, i) in enumerate(im.items()): s.paste(i.resize((240, 240 * i.height // i.width), 0), (k % 8 * 250 + 5, k // 8 * 262 + 5))
 s.save(B / "sheet.png"); print(" ".join(im))
