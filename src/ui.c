@@ -8,6 +8,7 @@
 #endif
 enum { INK_BLUE, INK_YELLOW, INK_WHITE, INK_GREEN, INK_LILAC, INK_PINK, INK_MOSAIC, INK_DAY, NINK };
 static const char *const INKN[NINK] = {"BLUE", "YELLOW", "WHITE", "GREEN", "LILAC", "PINK", "MOSAIC", "DAY"};
+static uint8_t save_on, save_used;                             /* SAVE held; something done with it */
 #include "draw.c"
 enum { PG_POND, PG_WAKE, PG_YUZU, PG_HARM, PG_VOICE, PG_WATER, PG_OUT, PG_CLOCK, PG_SETUP, PG_ABOUT };
 uint8_t led_key[27], led_btn[B_COUNT];                         /* 0 off, 1 dim, 2 lit */
@@ -17,7 +18,7 @@ float ui_prog; uint8_t ui_fail;
 static int page, ws, zs, os, vs, keys_at;                      /* the page; the wake, yuzu, output and voice in hand; the keys' first column */
 static float home_t, show_t, msg_t, boot_t, idle_t, about_t;
 static const char *msg;
-static uint8_t save_on, save_used, mv_was; static float mv_t[MV_COUNT];
+static uint8_t mv_was; static float mv_t[MV_COUNT];
 static const uint8_t WK[16] = {0, 2, 4, 6, 7, 9, 11, 12, 14, 16, 18, 19, 21, 23, 24, 26}, BK[11] = {1, 3, 5, 8, 10, 13, 15, 17, 20, 22, 25};
 
 static int lim(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
