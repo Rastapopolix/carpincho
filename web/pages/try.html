@@ -21,7 +21,7 @@
 <section><h2>What it would send</h2><p>Press <b>ENV</b>, then turn <b>KNOB 1</b>: MIDI, CROW, JF or W/. The lines show here. A web page can't reach your crow, so you hear the built-in voice.</p><pre id="spy" class="spy">Nothing sent yet.</pre></section>
 <section><h2>From a computer keyboard</h2><dl><dt>Arrow keys</dt><dd>Steer</dd><dt>Space, Enter</dt><dd>PLAY, REC</dd><dt>1 to 4</dt><dd>DIVE, TWIN, SPILL, HOLD: tap, or hold</dd><dt>5 to 8</dt><dd>Send a bird off, or stop your own melody</dd><dt>Backspace</dt><dd>Undo</dd></dl></section>
 <script type="module">
-import { load, painter, css } from "../pond.js";
+import { load, look, painter, css } from "../pond.js";
 const $ = (i) => document.getElementById(i), B = ["FX", "SEL", "ENV", "LFO", "EDIT", "GLO", "HOME", "SAVE", "ARP", "SEQ", "PLAY", "REC", "OCT-", "OCT+"], E = ["SELECT", "ALGORITHM", "PRESETS", "KNOB 1", "KNOB 2", "KNOB 3", "KNOB 4"];
 const kn = (i, n) => `<div class="kn" id="e${i}" data-e="${i}" role="slider" tabindex="0" aria-label="${n}" aria-valuenow="0" aria-valuetext="turns without end"><i></i>${n === "ALGORITHM" ? "ALGO" : n}</div>`, bt = (i) => `<button type="button" data-b="${i}" id="b${i}">${B[i]}</button>`;
 $("l").innerHTML = kn(0, E[0]) + kn(1, E[1]) + kn(2, E[2]) + kn(7, "VOLUME") + `<div class="o">${bt(12) + bt(13)}</div>`;
@@ -30,7 +30,7 @@ const WH = [0, 2, 4, 6, 7, 9, 11, 12, 14, 16, 18, 19, 21, 23, 24, 26], BK = [1, 
 $("p").innerHTML = WH.map((k, i) => `<button type="button" class="wh" data-k="${k}" id="k${k}" aria-label="White key ${i + 1}" style="top:9px;bottom:0;width:calc(6.25% - 3px);left:${i * 6.25}%"><span>${i + 1}</span></button>`).join("") + BK.map((k, i) => `<button type="button" class="bk" data-k="${k}" id="k${k}" aria-label="${BN[i]}" style="top:9px;height:110px;width:4.2%;left:${(BP[i] + 1) * 6.25 - 2.2}%"><span>${BN[i]}</span></button>`).join("");
 WebAssembly.instantiate(await load(), {}).then(({ exports: x }) => {
   const cv = $("cv"), paint = painter(x, cv);
-  x.boot(44100);
+  x.boot(44100); look(x); addEventListener("themechange", () => look(x));
   let ac, gain, vol = 0.8, heard = 0;
   const wake = () => {
     if (!ac) { const A = window.AudioContext || window.webkitAudioContext; if (!A) return;
@@ -68,7 +68,7 @@ WebAssembly.instantiate(await load(), {}).then(({ exports: x }) => {
   const frame = (t) => { requestAnimationFrame(frame); if (t - t0 < 32) return; const dt = Math.min(t - t0, 90); t0 = t;
     if (t - heard > 250) for (let m = dt * 44.1 | 0; m > 0; m -= 1024) x.render(Math.min(m, 1024));
     x.draw(); paint(); spy();
-    const q = x.pal(1), s = document.documentElement.style, day = x.pal(0) !== 0; if (q !== ik) { ik = q; s.setProperty("--ink", css(q)); s.setProperty("--bg", css(x.pal(0))); s.setProperty("--text", day ? css(q) : ""); s.setProperty("--dim", css(x.pal(2))); }
+    const q = x.pal(1), d = document.documentElement; if (q !== ik) { ik = q; d.style.setProperty("--ink", css(q)); d.classList.toggle("day", x.pal(0) !== 0); }   /* (the page follows the FM-1's ink) */
     const m = new Uint8Array(x.memory.buffer), a = x.btns(), k = x.keys(), set = (el, v) => { el.classList.toggle("dim", v === 1); el.classList.toggle("lit", v === 2); };
     for (let i = 0; i < 14; i++) set($("b" + i), m[a + i]); for (let i = 0; i < 27; i++) set($("k" + i), m[k + i]); };
   requestAnimationFrame(frame); window._x = x;

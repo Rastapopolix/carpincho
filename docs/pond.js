@@ -1,7 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-only
- * The site's ponds: the firmware's own C (carpincho.wasm), one for each canvas with data-pond. */
+ * The site's ponds: the firmware's own C (carpincho.wasm), one for each canvas with data-pond; by day (theme.js) in
+ * the firmware's own DAY. */
 const VIEW = { panel: 0, bare: 1, wide: 2, install: 3, boot: 4, mark: 5, logo: 6, hub: 7 };
 const still = matchMedia("(prefers-reduced-motion: reduce)");
+export const look = (x) => x.ink(document.documentElement.classList.contains("day") ? 7 : 0);   /* INK_DAY, INK_BLUE (src/ui.c) */
 let mod;
 export const load = () => mod ??= fetch(new URL("carpincho.wasm", import.meta.url)).then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.arrayBuffer(); }).then((b) => WebAssembly.compile(b));
 const rgba = (v) => { const r = v >> 11, g = v >> 5 & 63, b = v & 31; return (0xff000000 | (b << 3 | b >> 2) << 16 | (g << 2 | g >> 4) << 8 | (r << 3 | r >> 2)) >>> 0; };
@@ -23,11 +25,12 @@ const DO = {
 export async function pond(cv) {
   const { exports: x } = await WebAssembly.instantiate(await load(), {});
   const v = VIEW[cv.dataset.pond] ?? 0, wide = v === 2, run = DO[cv.dataset.do || "none"], paint = painter(x, cv, wide ? 240 : 120, wide ? 100 : 120);
-  x.boot(44100); x.view(v); x.btn(6, 1); x.btn(6, 0); if (v < 3) x.play(1);
+  x.boot(44100); look(x); x.view(v); x.btn(6, 1); x.btn(6, 0); if (v < 3) x.play(1);
   let t = 0, n = -1, last = 0, seen = true;
   const step = (dt) => { t += dt; while (n < Math.floor(t * 2)) run(x, ++n); for (let m = Math.round(dt * 44100); m > 0; m -= 2048) x.render(Math.min(m, 2048)); x.draw(); };
   for (let i = 0; i < 75; i++) step(1 / 30);                   /* (a pond already in use, also where nothing may move) */
   paint();
+  addEventListener("themechange", () => { look(x); paint(); });
   new IntersectionObserver((e) => { seen = e[0].isIntersecting; }).observe(cv);
   const frame = (now) => { requestAnimationFrame(frame); if (still.matches && v !== 3 || !seen || now - last < 32) return; step(Math.min((now - last) / 1000, 0.1)); last = now; paint(); };
   requestAnimationFrame(frame);
