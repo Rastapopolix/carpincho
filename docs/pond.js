@@ -25,6 +25,7 @@ const DO = {
 export async function pond(cv) {
   const { exports: x } = await WebAssembly.instantiate(await load(), {});
   const v = VIEW[cv.dataset.pond] ?? 0, wide = v === 2, run = DO[cv.dataset.do || "none"], paint = painter(x, cv, wide ? 240 : 120, wide ? 100 : 120);
+  x.stir(crypto.getRandomValues(new Uint32Array(1))[0]);      /* (its own coast, another at each visit: as the FM-1's power-ons) */
   x.boot(44100); look(x); x.view(v); x.btn(6, 1); x.btn(6, 0); if (v < 3) x.play(1);
   let t = 0, n = -1, last = 0, seen = true;
   const step = (dt) => { t += dt; while (n < Math.floor(t * 2)) run(x, ++n); for (let m = Math.round(dt * 44100); m > 0; m -= 2048) x.render(Math.min(m, 2048)); x.draw(); };

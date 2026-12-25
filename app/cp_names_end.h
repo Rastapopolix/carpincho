@@ -256,10 +256,12 @@
 #undef land_b
 #undef land_chan
 #undef land_disc
+#undef land_far
 #undef land_gate_find
 #undef land_hash
 #undef land_hills
 #undef land_place
+#undef land_pos
 #undef land_sin
 #undef land_sky
 #undef land_sky0

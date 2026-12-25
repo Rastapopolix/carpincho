@@ -238,10 +238,12 @@
 #define land_b cp_land_b
 #define land_chan cp_land_chan
 #define land_disc cp_land_disc
+#define land_far cp_land_far
 #define land_gate_find cp_land_gate_find
 #define land_hash cp_land_hash
 #define land_hills cp_land_hills
 #define land_place cp_land_place
+#define land_pos cp_land_pos
 #define land_sin cp_land_sin
 #define land_sky cp_land_sky
 #define land_sky0 cp_land_sky0
