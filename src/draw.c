@@ -250,6 +250,30 @@ static void path(const wake_t *w)
     }
 }
 static int twin(void) { return mv[MV_TWIN] ? (P.twin ? TW_OFF : TW_SIDE) : P.twin; }
+/* the lotus: when the chord is home and stays, a leaf, a bud, then the flower, clear of the chord's reeds; it closes as you leave */
+static const char *const LOTUS[3][7] = {{"", "", "", "", "", "    #    ", "   ###   "}, {"", "", "    #    ", "   ###   ", "  ## ##  ", "  #   #  ", "   ###   "},
+    {"    #    ", "  # # #  ", "  ## ##  ", "# # # # #", "## # # ##", " ## # ## ", "  #####  "}};
+static float lo_, lo_x; static int lo_left;                    /* 0 .. 1 open; its place, moored as the yuzu are */
+static void lotus(int foot)
+{
+    int i, r, c, s = lo_ < 0.35f ? 0 : lo_ < 0.7f ? 1 : 2, x = (lo_left ? 22 : W - 28) + rd(lo_x), y = foot - 13, w = 3 + rd(lo_ * 12.f);
+    if (lo_ <= 0) return;
+    if (w > 8) w = 8;
+    for (c = -w; c <= w; c++) { px(x + c, y + 1, c < 6 && c > -7 ? 2 : 0); if (c != 4 && c != 5) px(x + c, y + 2, 2); if (c > 2 - w && c < w - 1) px(x + c, y + 3, 3); }
+    if (lo_ > 0.12f) for (r = 0; r < 7; r++) for (i = 0; LOTUS[s][r][i]; i++) if (LOTUS[s][r][i] == '#') px(x + i - 4, y - 6 + r, s ? vi(1) : 2);
+}
+/* left alone a while, a yuzu settles on its head; it tumbles off when it swims or dives */
+static float hdy_, hdf_, hdx_, hy0_;                              /* seconds it has been there; seconds since it fell, from where */
+static void head_yuzu(float bx, float by)
+{
+    float x = bx + sw_[0].face * 6.f, y = by - 15.f + (fsin(sw_[0].ph) > 0.3f ? 1.f : 0), d;
+    if (hdy_ > 0) { d = hdy_ < 0.45f ? (0.45f - hdy_) * 60.f : hdy_ < 0.6f ? 2.f : 0; spr(S_YUZU, rd(x) - 3, rd(y - d), 0, 0); hdx_ = x; hy0_ = y; }
+    else if (hdf_ < 0.9f) {
+        float u = hdf_ < 0.35f ? hdf_ : 0.35f, o = sw_[0].face * -16.f * u / 0.35f; int yy = rd(hy0_ - 26.f * u + 170.f * u * u);
+        spr(S_YUZU, rd(hdx_ + o) - 3, yy + (hdf_ > 0.35f ? (int)((hdf_ - 0.35f) * 12.f) : 0), hdf_ > 0.2f, hdf_ > 0.6f ? 3 : 0);
+        if (hdf_ > 0.35f) ring(hdx_ + o, (float)yy + 5.f, (hdf_ - 0.35f) * 22.f, V_BELL, hz_, HGT);
+    }
+}
 static void pond_view(int top, int bot, int reed)
 {
     int i, k, tn = twin();
@@ -267,11 +291,12 @@ static void pond_view(int top, int bot, int reed)
         x += rd(zo[i]); spr(S_YUZU, x - 3, y - 4 + (j > 0) - (zhit[i] > 6.f ? 2 : 0), zv[i] < -0.3f, 0);
         for (k = -4 - (j > 0) - (r > 0.4f); k < 4 + (j > 0) + (r > 0.4f); k++) if (r < 0.4f || ((x + k + fl(tt * 6.f)) & 3)) px(x + k, y + 3, 2);
     }
-    if (reed) reeds(bot - 1);
+    if (reed) { lotus(bot); reeds(bot - 1); }
     if (dive_ < 0.2f) mirror(S_SWIM, bx, rd(sy(Y_)) + 6, sw_[0].face < 0, 10, bot - (reed ? 14 : 4), beast_q());
     if (tn == TW_SIDE) beast(sx(DEG - 1 - X_), sy(Y_), -dir_, moving, 1);
     if (tn == TW_DEEP) beast(sx(X_), sy(DEG - 1 - X_), dir_, moving, 1);
     beast(bx, sy(Y_), cam_ > 0.6f ? 1 : cam_ < -0.6f ? -1 : dir_, moving, 0);
+    if (reed) head_yuzu(bx, sy(Y_));
 }
 static void legs(int y, float q)                               /* the waterline it stands in */
 {
