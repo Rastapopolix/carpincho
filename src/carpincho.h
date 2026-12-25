@@ -32,7 +32,7 @@ typedef struct {                                               /* what a project
 } pond_t;
 typedef struct {                                               /* the engine's, for the screen to read */
     float x, y, tx, ty, zx[NYZ];
-    uint8_t key, wake, rec, chord[3], midi[5];                 /* key: moved by a yuzu; wake, rec: 0 none, else slot + 1 */
+    uint8_t key, wake, rec, chord[3], midi[5], round;          /* key: moved by a yuzu; wake, rec: 0 none, else slot + 1; round: the wake's turns, mod DEG */
     uint16_t at, n;                                            /* the wake's place, its length (REC: so far) */
 } live_t;
 typedef struct { uint8_t v, vel; float x, y; } ev_t;

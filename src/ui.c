@@ -287,7 +287,7 @@ static void dials(void)
     static const char *const ON[O_COUNT] = {"FM-1", "MIDI", "CROW", "JF", "W/"}, *const CR[CR_COUNT] = {"1/2", "3/4", "1/2E", "3/4E", "TR1", "TR2", "TR3", "TR4"};
     static const char *const CK[5] = {"OFF", "OUT1", "OUT2", "OUT3", "OUT4"};
     const wake_t *w = &P.w[ws]; const yuzu_t *z = &P.z[zs]; const dest_t *o = &P.o[os];
-    fill(0, 10, 120, 40, 0);
+    fill(0, 10, 120, 37, 0);
     switch (page) {
     case PG_POND: list(0, "PLAY", HOW[P.how % H_COUNT]); dial(1, "RATE", RATE[P.rate % NRATE], P.rate * 250); list(2, "TWIN", TW[P.twin % TW_COUNT]); dial(3, "DIVE", num(P.dive), P.dive * 10); break;
     case PG_WAKE:
@@ -311,7 +311,7 @@ static void dials(void)
     case PG_SETUP: list(0, "HOST", host_on ? "ON" : host_wants ? "..." : "OFF"); list(1, "INK", num(P.ink + 1)); break;
     default: break;
     }
-    dash(50);
+    if (page == PG_HARM || page == PG_OUT) dash(50);           /* (else the shore's line is there) */
 }
 static void harm_pic(void)                                     /* each bird over its reed, naming the note it is on */
 {
@@ -399,6 +399,7 @@ static void move(void)                                         /* a thirtieth of
     if (dx > 0.02f) dir_ = 1; else if (dx < -0.02f) dir_ = -1;
     moving = dx * dx + dy * dy > 0.0625f;
     dive_ += (want - dive_) * 0.25f;
+    land_step(PONDN[P.home % NPOND], dt, moving && !L.wake, playing);
     for (i = 0; i < 9; i++) if (rg[i].on) { rg[i].r += dt * 13.f; if (rg[i].r > (rg[i].v < 3 ? 8.f : rg[i].v == V_BELL ? 30.f : 24.f)) rg[i].on = 0; }
     for (i = 0; i < 5; i++) if (hop_[i] > 0) hop_[i] -= dt * 40.f;
     for (i = 0; i < NYZ; i++) if (zhit[i] > 0) zhit[i] -= dt * 16.f;
@@ -454,7 +455,7 @@ void ui_draw(void)
 {
     int i;
     move();
-    if (!bot_) { top_ = 22; bot_ = 90; }
+    if (!bot_) { top_ = 60; bot_ = 92; }
     heard();
 #ifdef CP_WIDE
     W = ui_view == UV_WIDE ? 240 : 120;

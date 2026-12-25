@@ -5,5 +5,7 @@ cd "$(dirname "$0")"; mkdir -p build
 python3 tools/names.py --check
 gcc -g -O1 -Wall -Wno-misleading-indentation -Isrc -fsanitize=address,undefined tests/test.c src/engine.c src/synth.c src/ui.c src/out.c src/run.c -o build/t
 ./build/t
+gcc -g -O1 -w -Isrc -fsanitize=address,undefined tests/land_test.c src/engine.c src/synth.c src/out.c src/run.c -o build/land_test
+./build/land_test
 python3 tests/app_host.py tests/app_test.c build/app_test
 ./build/app_test
