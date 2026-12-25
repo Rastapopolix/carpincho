@@ -35,25 +35,27 @@ import { load, look, painter, css } from "../pond.js";
 import { fm1, WHITE, BLACK } from "../shell.js";
 const $ = (i) => document.getElementById(i), BN = ["DIVE", "TWIN", "SPILL", "HOLD", "BIRD 1", "BIRD 2", "BIRD 3", "YOU", "WAKE A", "WAKE B", "WAKE C"], key = {};
 WHITE.forEach((k, i) => { key[k] = "SWIM TO " + (i + 1); }); BLACK.forEach((k, i) => { key[k] = BN[i]; });
-let x, ac, gain, vol = 0.8, heard = 0, wake = () => {};
+let x, poke = () => {}, level = () => {};
 const fm = fm1($("fm"), {
   screen: "The FM-1's screen. Point at the pond, or use the arrow keys, to steer the carpincho.", hint: "Point at the pond to steer",
   names: { btn: ["WATER", "HARMONY", "OUTPUTS", "YUZU HERE", "VOICE", "CLOCK", "POND", "UNDO, WITH OCT-", "YUZU", "WAKES", "", "A WAKE"], key, knob: ["ACROSS", "NEAR AND FAR", "THE POND"] },
-  start: () => wake(), button: (b, d) => { wake(); x.btn(b, d); }, key: (k, d) => { wake(); x.key(k, d); }, turn: (i, d) => { wake(); x.enc(i, d); },
-  master: (v) => { vol = v * v * 1.5; if (gain) gain.gain.value = vol; },
+  start: () => poke(), button: (b, d) => { poke(); x.btn(b, d); }, key: (k, d) => { poke(); x.key(k, d); }, turn: (i, d) => { poke(); x.enc(i, d); },
+  master: (v) => level(v),
 });
 fm.canvas.id = "cv"; fm.canvas.className = "pix"; fm.canvas.tabIndex = 0; fm.canvas.setAttribute("role", "application");
 WebAssembly.instantiate(await load(), {}).then(({ exports }) => {
   x = exports;
   const cv = $("cv"), paint = painter(x, cv);
   x.boot(44100); look(x); addEventListener("themechange", () => look(x));
-  wake = () => {
+  let ac, gain, vol = 0.8, heard = 0;
+  const wake = () => {
     if (!ac) { const A = window.AudioContext || window.webkitAudioContext; if (!A) return;
       try { ac = new A(); x.rate(ac.sampleRate); gain = ac.createGain(); gain.gain.value = vol; const sp = ac.createScriptProcessor(1024, 0, 2);
         sp.onaudioprocess = (e) => { heard = performance.now(); x.render(1024); const f = new Float32Array(x.memory.buffer); e.outputBuffer.getChannelData(0).set(f.subarray(x.left() >> 2, (x.left() >> 2) + 1024)); e.outputBuffer.getChannelData(1).set(f.subarray(x.right() >> 2, (x.right() >> 2) + 1024)); };
         sp.connect(gain); gain.connect(ac.destination); window._sp = sp; } catch (_) { ac = null; $("spy").textContent = "This browser gave no sound. The pond still runs."; } }
     if (ac && ac.state !== "running") ac.resume().catch(() => {});
   };
+  poke = wake; level = (v) => { vol = v * v * 1.5; if (gain) gain.gain.value = vol; };
   const at = (e) => { const r = cv.getBoundingClientRect(); x.point((e.clientX - r.left) / r.width * 120, (e.clientY - r.top) / r.height * 120); };
   cv.onpointerdown = (e) => { e.preventDefault(); cv.focus({ preventScroll: true }); wake(); cv.setPointerCapture(e.pointerId); at(e); }; cv.onpointermove = (e) => { if (e.buttons) at(e); };
   const KEYS = { " ": ["btn", 10], Enter: ["btn", 11], ...Object.fromEntries(BLACK.slice(0, 8).map((k, i) => [i + 1, ["key", k]])) }, ARROW = { ArrowLeft: [0, -1], ArrowRight: [0, 1], ArrowUp: [1, 1], ArrowDown: [1, -1] };
