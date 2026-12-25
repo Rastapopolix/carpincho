@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * The far shore: Tessera's LANDSCAPE (firmware/src/ui_land.c), its places number for number, so a pond called HERON BAY has the
  * shore a Tessera project of that name has. Part of draw.c. Its rule came with it: what moves here says something.
- *   the shore   the pond's name; one of its four for each key a yuzu takes you to, home's always the first
+ *   the shore   the pond's name and this power-on; one of its four for each key a yuzu takes you to, home's always the first
  *   the moon    a drifting wake: how far along the bank it has gone, thin, full half way, thin; else it rests
  *   the stars   you have stopped steering
  *   a lantern   lights with the birds
@@ -55,11 +55,13 @@ static void land_gate_find(uint32_t sec)                       /* the flattest l
         if (sc < best) { best = sc; ld.gx[sec] = (uint8_t)x; ld.gp[sec] = (uint8_t)(hi < 3 ? 3 : hi); }
     }
 }
+static uint32_t ld_salt;                                        /* this power-on's coast; 0: Tessera's own for the name */
 static void land_place(const char *name)
 {
     static const uint16_t ORD[6] = {0x345, 0x354, 0x435, 0x453, 0x534, 0x543};
     uint32_t s = 2166136261u, sec, e, k, o, cherry; int32_t w;
     while (*name) s = (s ^ (uint8_t)*name++) * 16777619u;
+    s ^= ld_salt * 0x9E3779B1u;
     if (ld.put && s == ld.seed) return;
     ld.seed = s; ld.put = 0; k = (s * 0x7FEB352Du) >> 28; ld.kind = k < 2u ? 2u : k < 6u ? 1u : 0u;
     o = (s * 0x85EBCA6Bu >> 16) % 6u; cherry = (s * 0xC2B2AE35u >> 16) % 6u == 0u;

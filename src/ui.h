@@ -9,6 +9,7 @@ enum { UV_PANEL, UV_BARE, UV_WIDE, UV_INSTALL, UV_BOOT, UV_MARK, UV_LOGO, UV_HUB
 extern uint8_t fb[], led_key[27], led_btn[], host_on, host_wants, host_cpu, ui_view, ui_fail;
 extern float ui_prog;
 void ui_boot(void);
+void ui_stir(uint32_t t);                                      /* a clock too fast to repeat, before the panel is read: each power-on its own coast */
 void ui_pond(int n);
 void ui_key(int k, int down);                                  /* 0..26, F3 up */
 void ui_btn(int b, int down);

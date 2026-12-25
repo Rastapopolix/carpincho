@@ -259,6 +259,7 @@
 #undef ld_my
 #undef ld_ph
 #undef ld_rip
+#undef ld_salt
 #undef ld_stars
 #undef ld_still
 #undef ld_wax
@@ -364,6 +365,7 @@
 #undef start
 #undef step
 #undef still_view
+#undef stir
 #undef stop
 #undef swim_wake
 #undef sx
@@ -391,6 +393,7 @@
 #undef ui_pond
 #undef ui_prog
 #undef ui_rgb
+#undef ui_stir
 #undef ui_view
 #undef un_at
 #undef un_key

@@ -242,6 +242,7 @@
 #define ld_my cp_ld_my
 #define ld_ph cp_ld_ph
 #define ld_rip cp_ld_rip
+#define ld_salt cp_ld_salt
 #define ld_stars cp_ld_stars
 #define ld_still cp_ld_still
 #define ld_wax cp_ld_wax
@@ -347,6 +348,7 @@
 #define start cp_start
 #define step cp_step
 #define still_view cp_still_view
+#define stir cp_stir
 #define stop cp_stop
 #define swim_wake cp_swim_wake
 #define sx cp_sx
@@ -374,6 +376,7 @@
 #define ui_pond cp_ui_pond
 #define ui_prog cp_ui_prog
 #define ui_rgb cp_ui_rgb
+#define ui_stir cp_ui_stir
 #define ui_view cp_ui_view
 #define un_at cp_un_at
 #define un_key cp_un_key

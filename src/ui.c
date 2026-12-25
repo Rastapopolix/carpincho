@@ -72,9 +72,12 @@ void ui_pond(int n)                                            /* a pond, its co
         for (i = 0; i < 16; i++) { P.w[2].xy[i][0] = i < 8 ? 5 : 14; P.w[2].xy[i][1] = (uint8_t)(6 + i * 5 % 12); }
     }
 }
+static uint32_t stir;
+void ui_stir(uint32_t t) { stir = t; }
 void ui_boot(void)
 {
     int i;
+    ld_salt = stir;
     P.ink = INK_BLUE; P.mclk = P.cclk = P.cin = 0;
     for (i = 0; i < 4; i++) { P.o[i].out = O_FM1; P.o[i].och = 0; P.o[i].len = i < 3 ? 6 : 2; P.o[i].vel = i < 3 ? 84 : 96; }
     ui_pond(0);
@@ -84,7 +87,7 @@ void ui_boot(void)
 }
 
 /* ---- the panel ---- */
-static void woke(void) { idle_t = 0; boot_t = 0; if (page == PG_ABOUT) page = PG_POND; }
+static void woke(void) { if (boot_t > 0) ld_salt = stir; idle_t = 0; boot_t = 0; if (page == PG_ABOUT) page = PG_POND; }
 static int shift_c(void) { return lim(keys_at, 0, DEG - 16); }
 static void drop_yuzu(void)                                    /* LFO: the one here comes out of the water, else a new one goes in */
 {
