@@ -36,5 +36,9 @@ int main(void)
       for (i = 0; i < 160; i++) { L.key = 7; run(33); } ok("  then it has swum to its place again", lag_ > -0.6f && lag_ < 0.6f && sw_[0].w[0].age > 0);
       far = wx_; for (i = 0; i < 90; i++) { L.key = 0; run(33); } ok("  and home is back the other way", wx_ < far - 100.f && ld.sec == 0); }
     { int n = 0; dir_ = 1; for (i = 0; i < 20; i++) { run(33); n += sw_[0].face == 1.f; } ok("a turn done, it stays as wide as it is", n > 12); }
+    { int d; float open, shut; ui_btn(B_HOME, 1); ui_btn(B_HOME, 0); L.key = 0; L.wake = 0;
+      for (d = 0; d < DEG; d++) { run_cmd(C_TO | (uint32_t)d << 6 | 8); run(900); if (L.chord[0] % notes_n() == 0) break; }
+      run(3500); open = lo_; ok("the chord home: a lotus opens", d < DEG && open > 0.99f); run(8000); ok("left alone: a yuzu on its head", hdy_ > 1.f);
+      run_cmd(C_TO | (uint32_t)(d + 2) << 6 | 8); run(300); ok("  it swims: off it falls", hdy_ <= 0 && hdf_ < 0.5f); run(2500); shut = lo_; ok("  and the lotus has closed", L.chord[0] % notes_n() && shut <= 0); }
     puts(bad ? "FAILED" : "the shore: all passed"); return bad;
 }

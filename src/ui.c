@@ -15,7 +15,7 @@ uint8_t host_on, host_wants, host_cpu;                         /* the host's: US
 uint8_t ui_view;                                               /* the site's: UV_ in ui.h; the FM-1's is UV_PANEL */
 float ui_prog; uint8_t ui_fail;
 static int page, ws, zs, os, vs, keys_at;                      /* the page; the wake, yuzu, output and voice in hand; the keys' first column */
-static float show_t, msg_t, boot_t, idle_t, about_t;
+static float home_t, show_t, msg_t, boot_t, idle_t, about_t;
 static const char *msg;
 static uint8_t save_on, save_used, mv_was; static float mv_t[MV_COUNT];
 static const uint8_t WK[16] = {0, 2, 4, 6, 7, 9, 11, 12, 14, 16, 18, 19, 21, 23, 24, 26}, BK[11] = {1, 3, 5, 8, 10, 13, 15, 17, 20, 22, 25};
@@ -85,7 +85,7 @@ void ui_boot(void)
     X_ = 7; Y_ = 9; dive_ = 0; tt = 0; rgn = 0; evr = evw; boot_t = 0.001f;
     for (i = 0; i < 9; i++) rg[i].on = 0;
     for (i = 0; i < NYZ; i++) zo[i] = zv[i] = 0;
-    lag_ = cam_ = wx_ = 0; sw_[0].last = sw_[1].last = -1.f;
+    lo_ = lo_x = home_t = hdy_ = 0; hdf_ = 9.f; lag_ = cam_ = wx_ = 0; sw_[0].last = sw_[1].last = -1.f;
 }
 
 /* ---- the panel ---- */
@@ -407,6 +407,13 @@ static void move(void)                                         /* a thirtieth of
     land_step(PONDN[P.home % NPOND], dt, moving && !L.wake, playing);
     /* what floats goes with the water: the rings; the yuzu, moored, swing and come back; so does the swimmer, faster */
     lag_ += -cam_ * 0.35f - lag_ * 0.07f;
+    { int home = L.chord[0] % notes_n() == 0, rest = ld_still > 8.f && sw_[0].v < 0.25f && dive_ < 0.1f && cam_ * cam_ < 0.01f;
+      if (home && lo_ <= 0) lo_left = reed_of(0) + reed_of(1) + reed_of(2) > 24;
+      home_t = home ? home_t + dt : 0;
+      if (home_t > 1.f) lo_ += dt * 0.7f; else if (!home) lo_ -= dt * 1.1f;
+      lo_ = lo_ < 0 ? 0 : lo_ > 1.f ? 1.f : lo_; lo_x += -cam_ * 0.3f - lo_x * 0.06f;
+      if (rest) hdy_ += dt; else { if (hdy_ > 0) hdf_ = 0; hdy_ = 0; }
+      if (hdf_ < 9.f) hdf_ += dt; if (hdy_ > 900.f) hdy_ = 900.f; }
     for (i = 0; i < 9; i++) if (rg[i].on) rg[i].x -= cam_ * par(rg[i].y);
     for (i = 0; i < NYZ; i++) {
         float zx = sx(L.zx[i] < 0 ? (float)P.z[i].x : L.zx[i]) + zo[i] - sw_[0].x, zy = sy((float)P.z[i].y) - sw_[0].y, f = 0;
