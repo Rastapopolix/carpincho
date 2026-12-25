@@ -254,6 +254,7 @@
 #undef land_top
 #undef land_view
 #undef ld
+#undef ld_cdr
 #undef ld_mx
 #undef ld_my
 #undef ld_ph

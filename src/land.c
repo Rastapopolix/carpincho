@@ -5,7 +5,8 @@
  *   the moon    a drifting wake: how far along the bank it has gone, thin, full half way, thin; else it rests
  *   the stars   you have stopped steering
  *   a lantern   lights with the birds
- * In DAY, Tessera's GROUND LIGHT: a sun, no stars. Left out, as nothing here would move them: clouds, mist, the boat. */
+ * In DAY, Tessera's GROUND LIGHT: a sun, and its clouds in the stars' place: two while you steer, four, lower and wider,
+ *   once you stop. They drift as it plays, and the sun goes behind them. Left out, as nothing here would move them: mist, the boat. */
 enum { LE_NONE, LE_TORII, LE_BUDDHA, LE_PAGODA, LE_LANTERN, LE_PINE, LE_CHERRY, LE_BRIDGE };
 static const uint16_t LAND_PICS[] = {                          /* bit w - 1 the left column; the bridge: its left half */
     0x401, 0x7FF, 0x3FE, 0x124, 0x7FF, 0x104, 0x104, 0x104, 0x104, 0x38E, 0x1FC, 0x272, 0x4F9, 0x4F9, 0x471, 0x5FD, 0x376, 0x7FF, 0x7FF, 0x3FE,
@@ -16,7 +17,7 @@ static const uint8_t LAND_PIC[8][3] = {{0, 0, 0}, {0, 11, 10}, {10, 11, 10}, {20
 static const int8_t LAND_SIN[64] = {0, 12, 25, 37, 49, 60, 71, 81, 90, 98, 106, 112, 117, 122, 125, 126, 127, 126, 125, 122, 117, 112, 106, 98, 90, 81, 71, 60, 49, 37, 25, 12,
     0, -12, -25, -37, -49, -60, -71, -81, -90, -98, -106, -112, -117, -122, -125, -126, -127, -126, -125, -122, -117, -112, -106, -98, -90, -81, -71, -60, -49, -37, -25, -12};
 static struct { uint32_t seed; uint8_t kind, el[4], bx[4], gx[4], gp[4], sec, from, put, key, hill[240]; float way; } ld;   /* way: 0..120, a travel; put: hill is made */
-static float ld_mx, ld_my, ld_still, ld_stars, ld_rip;         /* the moon; seconds unsteered; stars out; the reflections' ripple */
+static float ld_mx, ld_my, ld_still, ld_stars, ld_rip, ld_cdr;  /* the moon; seconds unsteered; stars out; the reflections' ripple; the clouds' drift */
 static uint16_t ld_ph; static uint8_t ld_wax;
 
 static int32_t land_sin(int32_t a) { uint32_t u = (uint32_t)a & 255u, i = u >> 2, f = u & 3u; return (LAND_SIN[i] * (int32_t)(4u - f) + LAND_SIN[(i + 1u) & 63u] * (int32_t)f) / 4; }
@@ -108,6 +109,7 @@ static void land_step(const char *name, float dt, int steering, int play)   /* a
     ld_still = steering ? 0 : ld_still < 60.f ? ld_still + dt : ld_still;
     { float want = ld_still > 1.2f ? 22.f : 4.f; ld_stars += (want - ld_stars) * (want > ld_stars ? 0.02f : 0.08f); }
     ld_rip += dt * (play ? 12.5f : 2.5f); if (ld_rip > 3000.f) ld_rip -= 3000.f;
+    if (play) { ld_cdr += dt * 1.43f; if (ld_cdr >= 1350.f) ld_cdr -= 1350.f; }   /* (Tessera's: a dot each 0.7 s) */
     if (w && L.n && w->drift != 4) {
         int d = w->drift < 4 ? 4 - w->drift : w->drift - 4;
         float p = ((float)(d * L.round % DEG) + (float)d * (float)L.at / (float)L.n) / (float)DEG, tx, ty;
@@ -145,7 +147,8 @@ static void land_thing(uint32_t el, int gx, int H, int foot, int day)
 }
 static void land_view(int top, int H, int foot)                /* the sky from row top, the shore on row H, its light on the water */
 {
-    int day = P.ink % NINK == INK_DAY, i, x, y, mx = rd(ld_mx * (float)W / 120.f), my = top + 6 + rd(ld_my * (float)(H - top - 6) / 34.f), stars = rd(ld_stars);
+    int day = P.ink % NINK == INK_DAY, i, x, y, mx = rd(ld_mx * (float)W / 120.f), my = top + 6 + rd(ld_my * (float)(H - top - 6) / 34.f), stars = rd(ld_stars),
+        cover = 6 + (stars - 4) * 7 / 18;                      /* (6 steering, near Tessera's own with ENERGY off; 13 still) */
     uint32_t s = ld.seed;
     for (i = 0; i < 25 && !day; i++) {
         s = s * 1103515245u + 12345u;
@@ -155,6 +158,13 @@ static void land_view(int top, int H, int foot)                /* the sky from r
     if (day) {
         land_disc(mx, my, 4, 1, H); land_disc(mx, my, 3, 0, H);
         for (i = 0; i < 16; i++) { int r = 6 + (i & 1), a = (i >> 1) * 32; x = mx + r * land_sin(a + 64) / 127; y = my + r * land_sin(a) / 127; if (y >= top && y < land_top(x, H)) px(x, y, 1); }
+        for (i = 0; i < (W * (1 + cover / 4) + 119) / 120; i++) {   /* the clouds, over the sun: bands of dashes, bare rows between */
+            int w = 18 + cover + (int)(((uint32_t)i * 7u + (ld.seed >> 27)) % 9u), cy = top + 6 + i * 11 % 23 + cover / 2, cx = (i * 37 + (int)ld_cdr) % (W + 30) - 15, r;
+            for (r = 0; r < 3; r++) {
+                int rw = w * (2 + r) / 4, rx = cx - rw / 2, a;
+                for (a = 0; a < 2; a++) for (x = rx; x < rx + rw; x++) if ((unsigned)x < (unsigned)W && (y = cy + r * 2 - 1 + a) < land_top(x, H)) px(x, y, a && !((x - rx - r) & 1) ? 2 : 0);
+            }
+        }
     } else {
         land_disc(mx, my, 5, 1, H);
         if (!ld_ph) land_disc(mx + 3, my - 2, 4, 0, H);

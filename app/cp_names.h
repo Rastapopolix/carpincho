@@ -237,6 +237,7 @@
 #define land_top cp_land_top
 #define land_view cp_land_view
 #define ld cp_ld
+#define ld_cdr cp_ld_cdr
 #define ld_mx cp_ld_mx
 #define ld_my cp_ld_my
 #define ld_ph cp_ld_ph
