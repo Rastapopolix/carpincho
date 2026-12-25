@@ -1,0 +1,19 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+#ifndef CARPINCHO_UI_H
+#define CARPINCHO_UI_H
+#include <stdint.h>
+#ifndef CP_BUILD
+#define CP_BUILD "V0.1"
+#endif
+enum { UV_PANEL, UV_BARE, UV_WIDE, UV_INSTALL, UV_BOOT, UV_MARK, UV_LOGO, UV_HUB };   /* the site's pictures of the same pond */
+extern uint8_t fb[], led_key[27], led_btn[], host_on, host_wants, host_cpu, ui_view, ui_fail;
+extern float ui_prog;
+void ui_boot(void);
+void ui_pond(int n);
+void ui_key(int k, int down);                                  /* 0..26, F3 up */
+void ui_btn(int b, int down);
+void ui_enc(int e, int d);
+void ui_point(float x, float y);                              /* (CP_WIDE) */
+void ui_draw(void);                                            /* a picture, 30 a second */
+uint16_t ui_pal(int i);
+#endif

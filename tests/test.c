@@ -1,0 +1,91 @@
+/* The pond, its outputs, its clock and its panel, on their own:
+ * gcc -Isrc -fsanitize=address,undefined tests/test.c src/[a-u]*.c (test.sh) */
+#include "out.h"
+#include "ui.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+static int16_t mem[SYN_MEM / 2];
+static char lg[90000]; static int bad, fuzz, nnote, heard_v[5], last_m[5];
+void host_midi(uint32_t p) { char b[32]; if (fuzz) return; sprintf(b, "%02X.%d.%d ", p >> 8 & 255, p >> 16 & 127, p >> 24); strcat(lg, b); }
+static void ok(const char *n, int v) { printf("%s %s\n", v ? "ok  " : "FAIL", n); if (!v) bad = 1; }
+static void is(const char *n, const char *w) { int g = !strcmp(lg, w); ok(n, g); if (!g) printf("  got  %s\n  want %s\n", lg, w); }
+static void out(int v, int m, int vel) { (void)vel; nnote++; heard_v[v]++; last_m[v] = m; }
+static void ms(int n) { for (n = n * 441 / 320; n > 0; n--) run_block(32); }
+static void crow(void) { uint8_t b[65]; uint32_t n; lg[0] = 0; while ((n = crow_take_(b, 64))) { b[n] = 0; strcat(lg, (char *)b); } }
+static void fresh(void) { eng_boot(); out_boot(); ui_boot(); ui_pond(4); memset(heard_v, 0, sizeof heard_v); nnote = 0; }
+static void settle(void) { int i; for (i = 0; i < 3000; i++) eng_run(.001f, 1, out); }
+static void press(int b) { ui_btn(b, 1); ui_btn(b, 0); }
+static int in_scale(int m) { int i, r = (m - 36 - P.root - L.key + 120) % 12; const uint8_t *s = SCALE[P.scale]; for (i = 0; i < s[0]; i++) if (s[1 + i] == r) return 1; return 0; }
+int main(void)
+{
+    int i, k, n; char nm[8]; static float a[512], b[512];
+    syn_boot(44100, mem, sizeof mem); run_boot(44100);
+    /* harmony: C major, thirds */
+    fresh(); eng_to(0, 0); settle(); eng_step(out); chord_name(nm); ok("column 1 of C major is C", !strcmp(nm, "C"));
+    ok("  the melody an octave over the bottom row", L.midi[V_YOU] == 48);
+    eng_to(1, 3); settle(); eng_step(out); chord_name(nm); ok("a column along is DM, whatever the row", !strcmp(nm, "DM"));
+    eng_to(6, -1); settle(); eng_step(out); chord_name(nm); ok("BDIM on the seventh; -1 leaves the row", !strcmp(nm, "BDIM") && L.ty == 3);
+    n = 0; k = 0;
+    for (P.scale = 0; P.scale < NSCALE; P.scale++) for (P.stack = 0; P.stack < NSTACK; P.stack++) for (i = 0; i < DEG; i++) {
+        int j, was[3], sum = 0; for (j = 0; j < 3; j++) was[j] = L.midi[j];
+        eng_to(i, DEG - 1 - i); settle(); eng_step(out);
+        for (j = 0; j < 3; j++) { if (!in_scale(L.midi[j]) || L.midi[j] < 48 || L.midi[j] > 79) n++; if (i) sum += abs(L.midi[j] - was[j]); }
+        if (!in_scale(L.midi[V_YOU])) n++;
+        if (P.stack == 0 && SCALE[P.scale][0] == 7 && sum > k) k = sum;
+    }
+    ok("every column, scale and stack: in the scale, in the birds' range", !n);
+    printf("     LEAD, thirds in the seven-note scales: a column moves the three birds %d semitones in all at most\n", k); ok("  and never far (a turn back at the edge of their range counts)", k <= 9);
+    fresh(); P.lead = 0; eng_to(4, 4); settle(); eng_step(out); ok("LEAD off: the chord as it is stacked", L.midi[0] == 43 && L.midi[1] == 47 && L.midi[2] == 50);
+    /* the twins, the moves */
+    P.twin = TW_SIDE; eng_step(out); ok("TWIN at your SIDE: the chord is on its column", L.chord[0] == 17);
+    P.twin = TW_DEEP; eng_to(2, 4); settle(); eng_step(out); n = L.midi[V_YOU]; eng_to(5, 4); settle(); eng_step(out); ok("TWIN in the DEEP: swim right and the melody falls", L.midi[V_YOU] < n);
+    P.twin = 0; eng_to(3, 3); settle(); eng_step(out); mv[MV_HOLD] = 1; eng_step(out); eng_to(9, 9); settle(); eng_step(out); ok("HOLD: the chord stays, the melody goes on", L.chord[0] == 3 && L.midi[V_YOU] == note_midi(16)); mv[MV_HOLD] = 0; eng_step(out); ok("  let go: the chord catches up", L.chord[0] == 9);
+    /* how it plays: 32 sixteenths standing still, RATE 1/8 */
+    { static const int W[H_COUNT][4] = {{8, 8, 8, 16}, {4, 4, 4, 16}, {4, 4, 4, 4}, {-1, -1, -1, -1}};
+      for (k = 0; k < H_COUNT; k++) { char t[64]; int g = 1; fresh(); P.how = k; eng_start(); for (i = 0; i < 32; i++) eng_step(out); for (i = 0; i < 4; i++) g &= W[k][i] < 0 ? 1 : heard_v[i] == W[k][i]; sprintf(t, "PLAY %d: the birds' and your notes", k); ok(t, g && nnote > 4); if (!g) printf("  %d %d %d %d\n", heard_v[0], heard_v[1], heard_v[2], heard_v[3]); } }
+    fresh(); P.on[1] = 0; for (i = 0; i < 16; i++) eng_step(out); ok("a bird sent off is silent", !heard_v[1] && heard_v[0] && heard_v[2]);
+    /* wakes */
+    fresh(); eng_rec(0); for (i = 0; i < 13; i++) { eng_to(i, 4); eng_step(out); } eng_rec(0);
+    ok("a recorded swim closes on the half bar", P.w[0].n == 16 && P.w[0].xy[12][0] == 12 && P.w[0].xy[15][0] == 12 && L.wake == 1);
+    P.w[0].drift = 6; for (i = 0; i < 17; i++) eng_step(out); ok("  the second time round it is DRFT along the bank", L.tx == 2);
+    P.w[0].drift = 4; P.w[0].pull = 0; eng_wake(0); eng_wake(0); eng_step(out); eng_nudge(3, 0); for (i = 0; i < 40; i++) eng_step(out); ok("  steered, PULL 0: it stays moved", L.tx == P.w[0].xy[8][0] + 3);
+    P.w[0].pull = 100; for (i = 0; i < 40; i++) eng_step(out); ok("  PULL 100: it goes back to its own way", L.tx - P.w[0].xy[0][0] < .1f || L.tx - 12 < .1f);
+    P.w[0].fade = 2; eng_wake(0); eng_wake(0); for (i = 0; i < 32; i++) eng_step(out); ok("  FADE 2: still there in the second round", L.wake); eng_step(out); ok("  then the water is flat", !L.wake);
+    fresh(); eng_rec(2); for (i = 0; i < 128; i++) eng_step(out); ok("a wake closes itself at 8 bars", !L.rec && P.w[2].n == 128 && L.wake == 3);
+    /* yuzu */
+    fresh(); eng_to(3, 3); settle(); P.z[0] = (yuzu_t){1, 10, 10, 1, 0, 17, 0, 96}; P.z[1] = (yuzu_t){1, 16, 10, 0, 9, 12, 0, 96}; eng_step(out);
+    eng_to(10, 10); settle(); eng_step(out); eng_step(out); eng_step(out); ok("a KEY yuzu moves the key once, by BY", L.key == 5); eng_to(16, 10); settle(); eng_step(out); eng_step(out); ok("a BELL rings once", heard_v[V_BELL] == 1);
+    eng_start(); ok("PLAY starts in the pond's own key", L.key == 0);
+    /* the outputs: one voice, 60 BPM, a 16th = 250 ms */
+#define ONE(o_, k_) fresh(); P.bpm = 60; P.root = 0; crow_here = 0; for (i = 0; i < 3; i++) P.on[i] = 0; P.rate = 0; P.o[3] = (dest_t){o_, k_, 2, 127}; run_block(32); lg[0] = 0; eng_to(3, 7); ms(3000); lg[0] = 0
+    ONE(O_MIDI, 3); run_cmd(C_PLAY); ms(400); is("MIDI on, channel 3", "92.60.127 "); lg[0] = 0; ms(200); is("  let go after LEN 2 = 500 ms", "82.60.0 "); run_cmd(C_PLAY); ms(5);
+    P.mclk = 1; lg[0] = 0; run_cmd(C_PLAY); ms(200); run_cmd(C_PLAY); ms(5); is("MCLK: start, 5 pulses, stop, the note let go", "FA.0.0 F8.0.0 92.60.127 F8.0.0 F8.0.0 F8.0.0 F8.0.0 82.60.0 FC.0.0 "); P.mclk = 0;
+    ONE(O_CROW, CR_12); ms(30); crow(); is("no crow: nothing kept for it", ""); crow_here = 1; ms(30); crow(); is("crow used: its own script stops", "crow.reset()\n");
+    run_cmd(C_PLAY); ms(20); crow(); is("crow 1/2: pitch, then a pulse", "output[1].volts=1 output[2].action=pulse(0.01,5) output[2]()\n"); run_cmd(C_PLAY); ms(5);
+    P.o[3].out = O_JF; P.o[3].och = 0; ms(30); crow(); is("Just Friends: synth mode", "ii.pullup(true) ii.jf.mode(1)\n"); run_cmd(C_PLAY); ms(20); crow(); is("  a note", "ii.jf.play_voice(1,1,5)\n"); ms(600); crow(); is("  let go", "ii.jf.play_voice(1,0,0)\n"); run_cmd(C_PLAY); ms(5);
+    P.o[3].out = O_WS; P.o[3].och = 2; ms(30); crow(); run_cmd(C_PLAY); ms(20); crow(); is("W/", "ii.wsyn.play_voice(2,1,5)\n"); run_cmd(C_PLAY); ms(5);
+    P.on[0] = P.on[1] = P.on[2] = 1; for (i = 0; i < 3; i++) P.o[i] = (dest_t){O_JF, 0, 2, 100}; P.o[3].out = O_FM1; ms(30); crow(); run_cmd(C_PLAY); ms(20); crow(); ok("a chord on Just Friends: three voices at once", strstr(lg, "voice(2,") && strstr(lg, "voice(3,") && strstr(lg, "voice(4,")); run_cmd(C_PLAY); ms(5);
+    ONE(O_MIDI, 1); P.rate = 4; { int now = 1000; run_start_in(1); lg[0] = 0; for (i = 0; i < 25; i++) { run_pulse_in(now); ms(21); now += 21; } n = 0; { char *q = lg; while ((q = strstr(q, "90."))) { n++; q++; } } ok("MIDI clock in: five 16ths in 25 pulses", n == 5); run_stop_in(); }
+    /* the panel */
+    fresh(); run_block(32); ui_key(1, 1); ui_key(1, 0); ok("DIVE tapped: it stays under", mv[MV_DIVE]); ui_key(1, 1); ui_key(1, 0); ok("  tapped again: up", !mv[MV_DIVE]);
+    ui_key(1, 1); for (i = 0; i < 20; i++) ui_draw(); ok("DIVE held: under", mv[MV_DIVE]); ui_key(1, 0); ok("  let go: up", !mv[MV_DIVE]);
+    ui_enc(K_SELECT, 3); run_block(32); ok("SELECT swims across", L.tx == 10); ui_enc(K_ALGO, -2); run_block(32); ok("ALGORITHM near and far", L.ty == 7);
+    press(B_SEL); ui_enc(K_1, 2); ui_enc(K_1, 2); ok("SEL, KNOB 1: ROOT", P.root == 4); ui_btn(B_SAVE, 1); ui_btn(B_OCTD, 1); ui_btn(B_OCTD, 0); ui_btn(B_SAVE, 0); ok("SAVE and OCT-: one undo for one turn of a knob", P.root == 0);
+    press(B_LFO); ok("LFO drops a yuzu where it swims", P.z[0].on && P.z[0].y == 9); run_cmd(C_TO | 7 << 6 | 9); ms(3000); press(B_LFO); ok("  and takes it out again", !P.z[0].on);
+    P.ink = 6; P.o[1].out = O_WS; ui_enc(K_PRESETS, 1); ok("PRESETS: another pond, the ink and the outputs as they were", P.home == 0 && P.ink == 6 && P.o[1].out == O_WS);
+    /* anything at all */
+    fuzz = 1; srand(1); { float pk = 0; int nan = 0, off = 0; crow_here = 1;
+      for (i = 0; i < 400000; i++) {
+        int r = rand() % 20; if (r < 8) ui_key(rand() % 28 - 1, rand() & 1); else if (r < 13) ui_btn(rand() % 15, rand() & 1); else ui_enc(rand() % 8, rand() % 61 - 30);
+        if (i % 7 == 0) crow_here = rand() % 9 > 0;
+        if (i % 50 == 0) run_pulse_in(i);
+        if (i % 3 == 0) run_block(32 * (1 + rand() % 200));
+        if (i % 5 == 0) { uint8_t c[64]; crow_take_(c, 64); }
+        if (i % 40 == 0) { ui_draw(); for (k = 0; k < 14400; k++) if (fb[k] > 7) off = 1; }
+        if (i % 100 == 0) { syn_run(a, b, 512, run_step_frames); for (k = 0; k < 512; k++) { float q = a[k] < 0 ? -a[k] : a[k]; if (q > pk) pk = q; if (!(q <= 1.01f) || !(b[k] >= -1.01f && b[k] <= 1.01f)) nan = 1; } }
+        if (L.tx < 0 || L.tx > 21 || L.ty < 0 || L.ty > 21 || L.wake > 3 || L.rec > 3 || P.bpm < 40 || P.bpm > 220) { puts("FAIL out of the pond"); return 1; }
+      }
+      ok("400000 random moves: the sound stays whole", !nan && pk > .05f); ok("  and the picture", !off); printf("     peak %.2f, pond_t %zu B\n", pk, sizeof(pond_t)); }
+    puts(bad ? "FAILED" : "all passed"); return bad;
+}

@@ -1,3 +1,32 @@
-# Carpincho
+# Carpincho, v0.1-dev
 
-An instrument you steer, for the M-VAVE FM-1. In progress: see the branch `feat/first-build`.
+An instrument you steer, for the M-VAVE FM-1. One animal, one pond: across is the chord, near and far is the melody.
+GPL-3.0-only. On Tessera's platform (Theo Dainis), itself from Melodee (keremimo) and Felucca (Leo Kuroshita, Hügelton
+Instruments). Steering harmony with one pointer is Laurie Spiegel's idea, from Music Mouse (1986), by way of
+[mouse](https://norns.community/mouse) for monome norns by cfd90. No code from either.
+
+**Status: a first test build, not yet run on an FM-1.** The whole firmware runs on a PC (`./test.sh`). Nothing is written
+to flash, so nothing is saved.
+
+    ./test.sh         the tests
+    ./build.sh        the package, tessera/build/carpincho*.fwsc (toolchain and SDK as for Tessera)
+    web/build.sh      the site, build/site (clang, wasm-ld)
+    tools/screens.py  its pictures, drawn by the firmware's own code
+    tools/site.py     its pages, from web/pages/
+    tools/names.py    after adding a function or a variable in src/
+
+`.github/workflows/build.yml` does all of it on every push. On `main` it also puts the site and the newest package live.
+
+## Files
+| | |
+| --- | --- |
+| `src/engine.c` | the pond: chord, melody, twin, wakes, yuzu |
+| `src/synth.c` | the voices, the echo, the reverb, DIVE |
+| `src/out.c`, `src/run.c` | FM-1, MIDI, crow, Just Friends, W/; PLAY and the clock (after Insular's) |
+| `src/ui.c`, `src/draw.c` | the panel; the pictures |
+| `app/app.c` | the FM-1: Tessera's `app_*` hooks |
+| `src/web.c`, `docs/`, `web/` | the browser and the site |
+
+The audio owns the engine and all output. The panel asks through `run_cmd`.
+
+Identity `FM-1_227` ("CAR" on a phone's keys), USB bcdDevice `0x0801`.
