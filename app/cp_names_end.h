@@ -144,6 +144,7 @@
 #undef V_BELL
 #undef V_YOU
 #undef W
+#undef WASH
 #undef WK
 #undef WMAX
 #undef X_
@@ -157,9 +158,11 @@
 #undef add
 #undef at_
 #undef beast
+#undef beast_q
 #undef boot_t
 #undef boot_view
 #undef bot_
+#undef cam_
 #undef change
 #undef chord_name
 #undef clip
@@ -229,6 +232,7 @@
 #undef how_
 #undef hx_
 #undef hz
+#undef hz_
 #undef idle_t
 #undef ii_left
 #undef ii_play
@@ -240,6 +244,9 @@
 #undef knob
 #undef knob_t
 #undef label
+#undef lag_
+#undef land_a
+#undef land_b
 #undef land_chan
 #undef land_disc
 #undef land_gate_find
@@ -253,6 +260,7 @@
 #undef land_thing
 #undef land_top
 #undef land_view
+#undef land_way
 #undef ld
 #undef ld_cdr
 #undef ld_mx
@@ -264,6 +272,7 @@
 #undef ld_still
 #undef ld_wax
 #undef lead_
+#undef lean
 #undef led
 #undef led_btn
 #undef led_key
@@ -310,6 +319,7 @@
 #undef oy_
 #undef page
 #undef panel
+#undef par
 #undef path
 #undef pc
 #undef pf
@@ -333,6 +343,7 @@
 #undef ring
 #undef ring_
 #undef rings
+#undef ripples
 #undef rl_
 #undef rnd_
 #undef run_block
@@ -351,6 +362,7 @@
 #undef save_used
 #undef say
 #undef scan_t
+#undef scroll
 #undef seed
 #undef seed_t
 #undef setup
@@ -362,11 +374,14 @@
 #undef spill_
 #undef spr
 #undef spr_t
+#undef sprq
 #undef start
 #undef step
 #undef still_view
 #undef stir
 #undef stop
+#undef sw_
+#undef swim_t
 #undef swim_wake
 #undef sx
 #undef sy
@@ -413,13 +428,17 @@
 #undef wants
 #undef was_here
 #undef was_hold
+#undef wash
 #undef wat
 #undef water
 #undef woke
 #undef wround
 #undef ws
 #undef ws_at
+#undef wx_
 #undef yuzu_t
 #undef yuzus
 #undef zhit
+#undef zo
 #undef zs
+#undef zv

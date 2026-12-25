@@ -84,6 +84,8 @@ void ui_boot(void)
     page = PG_POND; ws = zs = os = vs = 0; keys_at = 3; un_n = un_at = un_key = 0; un_t = msg_t = show_t = idle_t = 0;
     X_ = 7; Y_ = 9; dive_ = 0; tt = 0; rgn = 0; evr = evw; boot_t = 0.001f;
     for (i = 0; i < 9; i++) rg[i].on = 0;
+    for (i = 0; i < NYZ; i++) zo[i] = zv[i] = 0;
+    lag_ = cam_ = wx_ = 0; sw_[0].last = sw_[1].last = -1.f;
 }
 
 /* ---- the panel ---- */
@@ -403,6 +405,16 @@ static void move(void)                                         /* a thirtieth of
     moving = dx * dx + dy * dy > 0.0625f;
     dive_ += (want - dive_) * 0.25f;
     land_step(PONDN[P.home % NPOND], dt, moving && !L.wake, playing);
+    /* what floats goes with the water: the rings; the yuzu, moored, swing and come back; so does the swimmer, faster */
+    lag_ += -cam_ * 0.35f - lag_ * 0.07f;
+    for (i = 0; i < 9; i++) if (rg[i].on) rg[i].x -= cam_ * par(rg[i].y);
+    for (i = 0; i < NYZ; i++) {
+        float zx = sx(L.zx[i] < 0 ? (float)P.z[i].x : L.zx[i]) + zo[i] - sw_[0].x, zy = sy((float)P.z[i].y) - sw_[0].y, f = 0;
+        if (sw_[0].last > tt - 0.06f && dive_ < 0.5f && zy > -9.f && zy < 9.f && zx > -24.f && zx < 24.f) f = sw_[0].pushx * (24.f - (zx < 0 ? -zx : zx)) * 0.006f;
+        zv[i] = (zv[i] + f - cam_ * 0.09f - zo[i] * 0.02f) * 0.93f; zo[i] += zv[i];
+        if (zo[i] > 16.f) zo[i] = 16.f;
+        if (zo[i] < -16.f) zo[i] = -16.f;
+    }
     for (i = 0; i < 9; i++) if (rg[i].on) { rg[i].r += dt * 13.f; if (rg[i].r > (rg[i].v < 3 ? 8.f : rg[i].v == V_BELL ? 30.f : 24.f)) rg[i].on = 0; }
     for (i = 0; i < 5; i++) if (hop_[i] > 0) hop_[i] -= dt * 40.f;
     for (i = 0; i < NYZ; i++) if (zhit[i] > 0) zhit[i] -= dt * 16.f;
@@ -420,7 +432,7 @@ static void heard(void)                                        /* what sounded s
         if (e->v < 5) hop_[e->v] = 7;
         if (e->v == V_BELL) zhit[e->vel % NYZ] = 12;
         if (e->v < 3 && e->vel <= 75) continue;
-        rg[k].x = sx(e->x); rg[k].y = sy(e->y); rg[k].r = e->v < 3 ? 1.f : e->v == V_BELL ? 2.f : 6.f; rg[k].v = e->v; rg[k].on = 1; rgn++;
+        rg[k].x = sx(e->x) + (e->v == V_BELL ? zo[e->vel % NYZ] : lag_); rg[k].y = sy(e->y); rg[k].r = e->v < 3 ? 1.f : e->v == V_BELL ? 2.f : 6.f; rg[k].v = e->v; rg[k].on = 1; rgn++;
     }
 }
 #ifdef CP_WIDE

@@ -14,7 +14,7 @@ static const uint16_t IN_PIC[3][10] = {
 static const struct { uint8_t kind; uint16_t x; } IN_SHORE[] = {{IN_PINE, 20}, {IN_LAMP, 58}, {IN_TORII, 96}, {IN_LAMP, 150}, {IN_PINE, 186},
     {IN_LAMP, 222}, {IN_TORII, 262}, {IN_PINE, 292}, {IN_LAMP, 328}, {IN_PINE, 362}, {IN_TORII, 402}, {IN_LAMP, 416}};
 #define IN_N (int)(sizeof IN_SHORE / sizeof *IN_SHORE)
-static float in_at, in_end;                                    /* how far it has swum (it glides to ui_prog); seconds since the end */
+static float in_was, in_at, in_end;                                    /* how far it has swum (it glides to ui_prog); seconds since the end */
 static uint8_t in_lit[IN_N];                                   /* a lantern: 0 dark, then the frames since it was passed, + 1 */
 
 static int in_sin(int a)                                       /* 256 a turn, x 127: Tessera's mo_sin */
@@ -76,6 +76,7 @@ static void install_view(void)
     if (!ui_fail) in_at += (ui_prog - in_at) * 0.12f;
     there = ui_prog >= 1.f && in_at > 0.996f; if (there) { in_at = 1.f; in_end += 1.f / 30.f; }
     off = (int)(in_at * (float)IN_WAY); n = (int)(ui_prog * 100.f);
+    { float at = in_at * (float)IN_WAY; scroll(at > in_was ? at - in_was : 0); in_was = at; } hz_ = IN_H;   /* (the water goes by with the shore) */
     water(IN_H, 95); fill(0, 0, 120, IN_H, 0);
     in_sky((int)(in_at * 65536.f), ms, day);
     for (i = 0; i < IN_N; i++) {

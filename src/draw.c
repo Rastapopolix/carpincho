@@ -18,6 +18,13 @@ static float X_, Y_, dive_;                                    /* where it is; h
 static int dir_ = 1, moving;
 static struct { float x, y, r; uint8_t v, on; } rg[9]; static uint32_t rgn, evr;
 static float hop_[5], zhit[NYZ];
+/* one water: what floats goes with it, and what swims is seen against it. cam_: how far the coast went by since the last picture
+ * (+: the scenery goes left), nearer water faster; wx_: the sum. A swimmer keeps its last wash on the water, in 1/16 dots */
+#define WASH 22
+typedef struct { float x, y, v, face, ph, last, pushx; struct { int16_t x, y; int8_t nx, ny; uint8_t age; } w[WASH]; uint8_t n; } swim_t;
+static swim_t sw_[2] CP_POOL;
+static float cam_, wx_, lag_, zo[NYZ], zv[NYZ];
+static int hz_ = 50;                                           /* the shore's row */
 static int top_, bot_;
 
 static int fl(float v) { int i = (int)v; return v < (float)i ? i - 1 : i; }
@@ -54,6 +61,21 @@ static void spr(int n, int x, int y, int f, int c)             /* a clear dot al
         if (ch == '#') px(x + i, y + j, c ? c : 1);
         else if (ch == 'o') px(x + i, y + j, c ? c : 2);
         else if (ch == '.' || at_(s, i + 1, j, f) != ' ' || at_(s, i - 1, j, f) != ' ' || at_(s, i, j + 1, f) != ' ' || at_(s, i, j - 1, f) != ' ') px(x + i, y + j, 0);
+    }
+}
+static float par(float y) { float u = (y - (float)hz_) / 60.f; return 1.f + 1.2f * (u < 0 ? 0 : u > 1.f ? 1.f : u); }
+static void scroll(float c) { cam_ = c; wx_ += c; if (wx_ > 60000.f || wx_ < -60000.f) wx_ = 0; }
+static void sprq(int n, float cx, int y, int f, int c, float q)   /* spr, its middle at cx, as narrow as a turn shows it (q 0 .. 1) */
+{
+    const spr_t *s = &SPR[n];
+    int w = rd((float)s->w * q), i, j, x = rd(cx - (float)w * 0.5f);
+    if (w < 1) return;
+    for (j = -1; j <= s->h; j++) for (i = -1; i <= w; i++) {
+        int k = i < 0 ? -1 : i >= w ? s->w : i * s->w / w, a = i <= 0 ? -1 : (i - 1) * s->w / w, b = i >= w - 1 ? s->w : (i + 1) * s->w / w;
+        char ch = at_(s, k, j, f);
+        if (ch == '#') px(x + i, y + j, c ? c : 1);
+        else if (ch == 'o') px(x + i, y + j, c ? c : 2);
+        else if (ch == '.' || at_(s, b, j, f) != ' ' || at_(s, a, j, f) != ' ' || at_(s, k, j + 1, f) != ' ' || at_(s, k, j - 1, f) != ' ') px(x + i, y + j, 0);
     }
 }
 static void dash(int y) { int x; for (x = 0; x < W; x += 2) px(x, y, 2); }
@@ -99,12 +121,21 @@ static void water(int top, int bot)                            /* its own dashes
     int y = top + 3, row = 0, z = W + 10, x, i;
     while (y < bot) {
         float u = (float)(y - top) / (float)(bot - top);
-        int len = 2 + rd(u * 4.f), gap = 19 + rd(u * 8.f), off = fl(hash(row, 7) * (float)gap + tt * (1.2f + u * 2.f) * (row & 1 ? 1.f : -1.f));
+        int len = 2 + rd(u * 4.f), gap = 19 + rd(u * 8.f), off = fl(hash(row, 7) * (float)gap + tt * (1.2f + u * 2.f) * (row & 1 ? 1.f : -1.f) - wx_ * par((float)y));
         for (x = -gap; x < z; x += gap) {
             int at = ((x + off + fl(hash(row, x + 99) * 9.f)) % z + z) % z - 5;
             for (i = 0; i < len; i++) px(at + i, y, 3);
         }
         y += 4 + rd(u * 3.f); row++;
+    }
+}
+static void ripples(int top, int bot)                          /* the pond's: a few, faint, so the coast's going by shows on the water */
+{
+    int y = top + 5, row = 0, i, k;
+    for (; y < bot; y += 9 + row, row++) for (k = 0; k < (W > 120 ? 6 : 3); k++) {
+        int z = W + 16, at = fl(hash(row, k + 3) * (float)z + tt * (row & 1 ? 1.1f : -0.9f) - wx_ * par((float)y)) % z, n = 3 + row / 2;
+        if (at < 0) at += z;
+        for (i = 0; i < n; i++) px(at - 8 + i, y, 3);
     }
 }
 static void ring(float cx, float cy, float k, int v, int top, int bot)
@@ -120,12 +151,18 @@ static void ring(float cx, float cy, float k, int v, int top, int bot)
 }
 static void rings(int top, int bot) { int i; for (i = 0; i < 9; i++) if (rg[i].on) ring(rg[i].x, rg[i].y, rg[i].r, rg[i].v, top, bot); }
 static int notes_n(void) { return SCALE[P.scale % NSCALE][0]; }
+static float lean(float x)                                     /* a reed: back as the coast goes by, aside as it swims close */
+{
+    float l = -cam_ * 0.6f, d = x - sw_[0].x;
+    if (sw_[0].last == tt && sw_[0].y > (float)(bot_ - 12) && d < 20.f && d > -20.f) l += sw_[0].pushx * (1.f - (d < 0 ? -d : d) * 0.05f);
+    return l < -2.f ? -2.f : l > 2.f ? 2.f : l;
+}
 static int reed_of(int v) { int d = L.chord[v]; while (d > DEG - 1) d -= notes_n(); return d; }
 static void reeds(int base)                                    /* a reed a note of the scale: the chord's stand up lit */
 {
     int d, k, v, n = notes_n();
     for (d = 0; d < DEG; d++) {
-        int x = rd(sx((float)d)), h, sw = rd(fsin(tt * 1.1f + (float)d * 0.6f) * 0.7f), lit = -1;
+        int x = rd(sx((float)d)), h, sw = rd(fsin(tt * 1.1f + (float)d * 0.6f) * 0.7f + lean(sx((float)d))), lit = -1;
         for (v = 0; v < 3; v++) if (reed_of(v) == d && P.on[v]) { lit = v; break; }
         h = lit >= 0 ? 11 + (hop_[lit] > 0 ? 2 : 0) : d % n == 0 ? 6 : 4;
         for (k = 0; k < h; k++) px(x + (k * 5 > h * 3 ? sw : 0), base - k, lit >= 0 ? vi(lit) : d % n == 0 ? 2 : 3);
@@ -137,39 +174,68 @@ static void posts(void)
     int d, m = rd(Y_);
     for (d = 0; d < DEG; d++) { int y = rd(sy((float)d)); if (d == m) fill(0, y, 3, 1, 1); else if (d % 7 == 0) fill(0, y, 2, 1, 2); }
 }
-/* swimming: nose the way it goes, the three birds on its back, a V behind it; under, only its eyes and ears */
-static void beast(float x, float y, int d, int wake, int ghost)
+/* its wash: marks left on the water where its tail went, opening either side, fading, going with the water; so it bends as it turns */
+static void wash(swim_t *s, float x, float y, int d, int ghost)
 {
-    int f = d < 0, c = ghost ? 3 : 0, i, k, rx = rd(x), ry = rd(y), l = rx - (f ? 16 : 17), t = ry - 12 + (fsin(tt * 2.6f) > 0.3f), e = f ? 1 : -1;
-    float dv = ghost ? 0 : dive_;
-    if (wake) for (k = 0; k < 11; k++) {
-        int q = rx + e * (18 + k * 2);
-        if ((k + (int)(tt * 8.f)) % 4 == 3) continue;
-        pf((float)q, y + 2.f + (float)k * 0.55f, c ? c : k < 5 ? 1 : 2); pf((float)q, y + 1.f - (float)k * 0.35f, c ? c : k < 4 ? 2 : 3);
+    float u, vx, vy, m, a; int i, k = s->n % WASH;
+    if (tt - s->last > 0.05f || tt < s->last || x - s->x > 14.f || s->x - x > 14.f) { for (i = 0; i < WASH; i++) s->w[i].age = 255; s->x = x; s->y = y; s->v = 0; s->face = (float)d; }
+    vx = x - s->x + cam_ * par(y); vy = y - s->y;                /* (against the water, not the picture) */
+    m = (vx < 0 ? -vx : vx) + (vy < 0 ? -vy : vy) * 1.6f; s->v += (m - s->v) * 0.3f; s->pushx += (vx * 1.4f - s->pushx) * 0.2f;
+    s->x = x; s->y = y; s->last = tt; s->ph += 0.087f + s->v * 0.16f;
+    s->face += (float)d * 0.4f; if (s->face * (float)d > 1.f) s->face = (float)d;
+    for (i = 0; i < WASH; i++) if (s->w[i].age < 40) {
+        s->w[i].age++; s->w[i].x = (int16_t)rd((float)s->w[i].x - cam_ * par((float)s->w[i].y * 0.0625f) * 16.f);
     }
-    if (dv > 0.6f) {
-        spr(S_DIVE, l + (f ? 6 : 18), t + 9, f, c);
-        for (i = 0; i < 30; i++) if ((i + (int)(tt * 3.f)) % 6 != 5) px(l + 2 + i, ry + 2, c ? c : 1);
-        return;
+    if (m > 0.35f) {
+        u = 1.f / (m + 0.001f); a = (float)d * -13.f * (s->face * (float)d);
+        s->w[k].x = (int16_t)rd((x + a) * 16.f); s->w[k].y = (int16_t)rd((y + 2.f) * 16.f); s->w[k].nx = (int8_t)rd(-vy * u * 20.f); s->w[k].ny = (int8_t)rd(vx * u * 7.f); s->w[k].age = 0; s->n++;
+        if (s->n >= WASH * 5) s->n = (uint8_t)(s->n - WASH);
     }
-    k = rd(dv * 7.f);
-    spr(S_SWIM, l, t + k, f, c);
-    if (k) fill(l - 1, t + 15, 36, k + 1, 0);
-    for (i = 0; i < 38; i++) if ((i + (int)(tt * 3.f)) % 7 < 5) px(l - 2 + i, t + 15, c ? c : 1);
-    for (i = 0; i < 26; i++) if ((i + 40 - (int)(tt * 2.f) % 30) % 6 < 3) px(l + 4 + i, t + 17, c ? c : 2);
-    if (!ghost) for (i = 0; i < 3; i++) if (P.on[i]) {
-        static const uint8_t U[3] = {2, 7, 12}, D[3] = {5, 4, 5};
-        int up = hop_[i] > 0;
-        spr(up ? S_HOP : S_BIRD, f ? l + 29 - U[i] : l + U[i], t + k + D[i] - (up ? 3 : 0), f, vi(i));
+    for (i = 0; i < WASH; i++) if (s->w[i].age < 34) {
+        int g = s->w[i].age, r; float X = (float)s->w[i].x * 0.0625f, Y = (float)s->w[i].y * 0.0625f, o = X > x ? X - x : x - X, nx = (float)s->w[i].nx * 0.05f, ny = (float)s->w[i].ny * 0.05f;
+        o = o * 0.36f - 4.f; if (o < (float)g * 0.3f) o = (float)g * 0.3f; o = o > 14.f ? 15.f : o + 1.f;   /* (a V: as wide as it is far behind) */
+        k = ghost ? 3 : g < 9 ? 1 : g < 21 ? 2 : 3;
+        for (d = -1; d <= 1; d += 2) { int qx = rd(X + nx * o * (float)d), qy = rd(Y + ny * o * (float)d); if (qy > hz_) for (r = g < 21 ? 1 + (int)(s->v * 0.5f) : 0; r >= 0; r--) px(qx + r, qy, k); }
     }
 }
-static void mirror(int n, int l, int y0, int f, int rows, int foot)   /* a sprite's own reflection, rippling as the shore's do */
+/* swimming: nose the way it goes, the three birds on its back, its wash behind; under, only its eyes and ears */
+static void beast(float x, float y, int d, int wake, int ghost)
+{
+    swim_t *s = &sw_[ghost];
+    int f, c = ghost ? 3 : 0, i, k, rx = rd(x), ry = rd(y), half, t, w0;
+    float dv = ghost ? 0 : dive_, q;
+    (void)wake; wash(s, x, y, d, ghost);
+    f = s->face < 0; q = f ? -s->face : s->face; q = q < 0.45f ? 0.45f : q; half = rd(17.f * q); t = ry - 12 + (fsin(s->ph) > 0.3f);
+    if (!ghost && s->v < 0.25f) {                              /* resting: a slow swell from its sides */
+        float r = tt * 0.45f; r -= (float)(int)r;
+        for (i = 0; i < 48; i++) if (i % 4 != 3) { float a = (float)i * 0.1309f; int yy = ry + 3 + rd((3.f + r * 5.f) * fsin(a)); if (yy > ry + 2) px(rx + rd((19.f + r * 11.f) * fcos(a)), yy, r < 0.5f ? 2 : 3); }
+    }
+    w0 = fl(wx_ * par(y) - tt * 3.f);                          /* the waterline: the water's own dashes, so they stream past as it goes */
+    k = rd(s->v * 2.f); if (k > 7) k = 7;
+    if (dv > 0.6f) {
+        sprq(S_DIVE, x + (f ? -5.f : 6.f) * q, t + 9, f, c, q);
+        for (i = -half + 2 - (f ? 0 : k); i < half - 2 + (f ? k : 0); i++) if (((rx + i + w0) % 6 + 6) % 6 != 5) px(rx + i, ry + 2, c ? c : 1);
+        return;
+    }
+    { int z = rd(dv * 7.f);
+      sprq(S_SWIM, x + (f ? 1.f : 0), t + z, f, c, q);
+      if (z) fill(rx - half - 1, t + 15, half * 2 + 2, z + 1, 0);
+      for (i = -half - 2 - (f ? 0 : k); i <= half + 2 + (f ? k : 0); i++) if (((rx + i + w0) % 7 + 7) % 7 < 5) px(rx + i, t + 15, c ? c : 1);
+      for (i = -half + 4 - (f ? 0 : k); i <= half - 4 + (f ? k : 0); i++) if (((rx + i + 3 + w0) % 6 + 6) % 6 < 3) px(rx + i, t + 17, c ? c : 2);
+      if (!ghost) for (i = 0; i < 3; i++) if (P.on[i]) {
+        static const uint8_t U[3] = {2, 7, 12}, D[3] = {5, 4, 5};
+        int up = hop_[i] > 0;
+        sprq(up ? S_HOP : S_BIRD, x + (f ? 1.f : -1.f) * (float)(14 - U[i]) * q, t + z + D[i] - (up ? 3 : 0), f, vi(i), q < 0.8f ? 0.7f : 1.f);
+      } }
+}
+static float beast_q(void) { float q = sw_[0].face < 0 ? -sw_[0].face : sw_[0].face; return q < 0.45f ? 0.45f : q; }
+static void mirror(int n, float cx, int y0, int f, int rows, int foot, float q)   /* a sprite's own reflection, rippling as the shore's do */
 {
     const spr_t *s = &SPR[n];
-    int i, j;
+    int i, j, w = rd((float)s->w * q), l = rd(cx - (float)w * 0.5f);
     for (j = 0; j < rows && y0 + j < foot; j++) {
         int sh = ((int)ld_rip + j / 2) % 3 - 1;
-        for (i = 0; i < s->w; i++) if (at_(s, i, s->h - 2 - j, f) == '#' && !((l + i + y0 + j) & 1)) px(l + i + sh, y0 + j, 3);
+        for (i = 0; i < w; i++) if (at_(s, i * s->w / w, s->h - 2 - j, f) == '#' && !((l + i + y0 + j) & 1)) px(l + i + sh, y0 + j, 3);
     }
 }
 static void path(const wake_t *w)
@@ -186,21 +252,26 @@ static void path(const wake_t *w)
 static int twin(void) { return mv[MV_TWIN] ? (P.twin ? TW_OFF : TW_SIDE) : P.twin; }
 static void pond_view(int top, int bot, int reed)
 {
-    int i, tn = twin();
+    int i, k, tn = twin();
     int H = W > 120 ? 38 : top < 9 ? 46 : 50;                  /* the shore's row: the dials stand where the sky was, the water never moves */
-    top_ = H + 10; bot_ = bot - (reed ? 17 : 7);
+    float bx = sx(X_) + lag_;                                  /* (the coast going by carries it off its place a moment; it swims back) */
+    if (bx < 14.f) bx = 14.f;
+    if (bx > (float)W - 14.f) bx = (float)W - 14.f;
+    hz_ = H; top_ = H + 10; bot_ = bot - (reed ? 17 : 7);
     if (top < 49) land_view(top < 0 ? 0 : top + 1, H, bot - (reed ? 14 : 1)); else fill(0, H, W, 1, vi(2));
-    rings(H, bot); posts();
+    ripples(H, bot - (reed ? 16 : 3)); rings(H, bot); posts();
     if (L.rec || L.wake) path(&P.w[(L.rec ? L.rec : L.wake) - 1]);
     for (i = 0; i < NYZ; i++) if (P.z[i].on) {
         int x = rd(sx(L.zx[i] < 0 ? P.z[i].x : L.zx[i])), y = rd(sy(P.z[i].y));
-        spr(S_YUZU, x - 3, y - 4 + (fsin(tt * 1.7f + (float)P.z[i].x) > 0) - (zhit[i] > 6.f ? 2 : 0), 0, 0); fill(x - 4, y + 3, 8, 1, 2);
+        float j = fsin(tt * 1.7f + (float)P.z[i].x * 1.9f), r = zv[i] < 0 ? -zv[i] : zv[i];   /* (it bobs, is pushed as it swims by, and rolls back) */
+        x += rd(zo[i]); spr(S_YUZU, x - 3, y - 4 + (j > 0) - (zhit[i] > 6.f ? 2 : 0), zv[i] < -0.3f, 0);
+        for (k = -4 - (j > 0) - (r > 0.4f); k < 4 + (j > 0) + (r > 0.4f); k++) if (r < 0.4f || ((x + k + fl(tt * 6.f)) & 3)) px(x + k, y + 3, 2);
     }
     if (reed) reeds(bot - 1);
-    if (dive_ < 0.2f) mirror(S_SWIM, rd(sx(X_)) - (dir_ < 0 ? 16 : 17), rd(sy(Y_)) + 6, dir_ < 0, 10, bot - (reed ? 14 : 4));
+    if (dive_ < 0.2f) mirror(S_SWIM, bx, rd(sy(Y_)) + 6, sw_[0].face < 0, 10, bot - (reed ? 14 : 4), beast_q());
     if (tn == TW_SIDE) beast(sx(DEG - 1 - X_), sy(Y_), -dir_, moving, 1);
     if (tn == TW_DEEP) beast(sx(X_), sy(DEG - 1 - X_), dir_, moving, 1);
-    beast(sx(X_), sy(Y_), dir_, moving, 0);
+    beast(bx, sy(Y_), cam_ > 0.6f ? 1 : cam_ < -0.6f ? -1 : dir_, moving, 0);
 }
 static void legs(int y, float q)                               /* the waterline it stands in */
 {
@@ -243,7 +314,7 @@ static void still_view(float t)
     int i, j; float q;
     while (t >= 14.f) t -= 14.f;
     q = t;
-    land_view(0, 52, 118); spr(S_STAND, 31, 40, 0, 0); legs(75, tt * 3.f); mirror(S_STAND, 31, 81, 0, 34, 118);
+    land_view(0, 52, 118); spr(S_STAND, 31, 40, 0, 0); legs(75, tt * 3.f); mirror(S_STAND, 31.f + (float)SPR[S_STAND].w * 0.5f, 81, 0, 34, 118, 1.f);
     for (i = 0; i < 6; i++) {
         float d = q - 1.f - (float)i * 1.1f, f;
         if (d > 0 && q < 9.4f) { f = 1.f - d * 1.4f; if (f < 0) f = 0; spr(f > 0 && (int)(tt * 8.f) & 1 ? S_HOP : S_BIRD, (int)((float)SPOT[i][0] + f * 40.f), (int)((float)SPOT[i][1] - f * 30.f), 0, vi(i % 3)); }

@@ -16,7 +16,7 @@ static const uint16_t LAND_PICS[] = {                          /* bit w - 1 the 
 static const uint8_t LAND_PIC[8][3] = {{0, 0, 0}, {0, 11, 10}, {10, 11, 10}, {20, 11, 14}, {34, 11, 10}, {44, 11, 10}, {54, 13, 10}, {64, 21, 12}};
 static const int8_t LAND_SIN[64] = {0, 12, 25, 37, 49, 60, 71, 81, 90, 98, 106, 112, 117, 122, 125, 126, 127, 126, 125, 122, 117, 112, 106, 98, 90, 81, 71, 60, 49, 37, 25, 12,
     0, -12, -25, -37, -49, -60, -71, -81, -90, -98, -106, -112, -117, -122, -125, -126, -127, -126, -125, -122, -117, -112, -106, -98, -90, -81, -71, -60, -49, -37, -25, -12};
-static struct { uint32_t seed; uint8_t kind, el[4], bx[4], gx[4], gp[4], sec, from, put, key, hill[240]; float way; } ld;   /* way: 0..120, a travel; put: hill is made */
+static struct { uint32_t seed; uint8_t kind, el[4], bx[4], gx[4], gp[4], sec, from, back, put, key, hill[240]; float way; } ld;   /* way: 0..120, a travel; put: hill is made */
 static float ld_mx, ld_my, ld_still, ld_stars, ld_rip, ld_cdr;  /* the moon; seconds unsteered; stars out; the reflections' ripple; the clouds' drift */
 static uint16_t ld_ph; static uint8_t ld_wax;
 
@@ -74,7 +74,7 @@ static void land_place(const char *name)
     }
     s = ld.seed * 2654435761u;
     ld_mx = (float)(20 + (int32_t)((s >> 8 & 127u) * 80u >> 7)); ld_my = (float)((s >> 28) * 11u / 15u); ld_ph = 0; ld_wax = 1;
-    ld.sec = ld.from = 0; ld.key = 0; ld.way = 120.f;
+    ld.sec = ld.from = ld.back = 0; ld.key = 0; ld.way = 120.f;
 }
 static int32_t land_sky(int32_t x, uint32_t sec)               /* with its terrace, only ever above the land */
 {
@@ -83,10 +83,14 @@ static int32_t land_sky(int32_t x, uint32_t sec)               /* with its terra
     d = x < g ? g - x : x > g + w - 1 ? x - g - w + 1 : 0;
     return d > 3 || h > (int32_t)ld.gp[sec] - d ? h : (int32_t)ld.gp[sec] - d;
 }
+/* along the coast: out to a new shore the land goes left, home again right; it gathers way and slows. A: the left one, B the right */
+static uint32_t land_a(void) { return ld.back ? ld.sec : ld.from; }
+static uint32_t land_b(void) { return ld.back ? ld.from : ld.sec; }
+static float land_way(void) { float t = ld.way / 120.f; t = t * t * (3.f - 2.f * t); return 120.f * (ld.back ? 1.f - t : t); }
 static void land_hills(void)                                   /* the shore's height at each column; travelling, the old one going left */
 {
-    int32_t x, way = (int32_t)ld.way, k = way < 120 - way ? way : 120 - way;
-    uint32_t a = ld.from, b = ld.sec;
+    int32_t x, way = (int32_t)(land_way() + 0.5f), k = way < 120 - way ? way : 120 - way;
+    uint32_t a = land_a(), b = land_b();
     if (W > 120) { a = ld.sec; b = (ld.sec + 1u) & 3u; way = 0; k = 20; }   /* (the project page's wide pond: two shores on) */
     k = k > 20 ? 20 : k;
     for (x = 0; x < W; x++) {
@@ -102,11 +106,12 @@ static void land_step(const char *name, float dt, int steering, int play)   /* a
 {
     uint32_t sec; const wake_t *w = L.wake ? &P.w[L.wake - 1] : 0;
     land_place(name);
-    if (L.key != ld.key) {                                     /* a yuzu moved the key: along the coast to that key's shore */
+    if (L.key != ld.key && ld.way >= 120.f) {                                     /* a yuzu moved the key: along the coast to that key's shore */
         ld.key = L.key; sec = L.key ? 1u + (L.key * 7u % 12u) % 3u : 0u;
-        if (sec != ld.sec) { ld.from = ld.sec; ld.sec = (uint8_t)sec; ld.way = 0; ld.put = 0; }
+        if (sec != ld.sec) { ld.from = ld.sec; ld.sec = (uint8_t)sec; ld.back = !sec; ld.way = 0; ld.put = 0; }
     }
-    if (ld.way < 120.f) { ld.way += dt * 66.7f; if (ld.way > 120.f) ld.way = 120.f; ld.put = 0; }
+    { float at = land_way(); if (ld.way < 120.f) { ld.way += dt * 54.f; if (ld.way > 120.f) ld.way = 120.f; ld.put = 0; } scroll(W > 120 ? 0 : land_way() - at); }
+    ld_cdr += 1350.f - cam_ * 0.2f; while (ld_cdr >= 1350.f) ld_cdr -= 1350.f;   /* (the clouds, far off, barely) */
     if (!ld.put) land_hills();
     ld_still = steering ? 0 : ld_still < 60.f ? ld_still + dt : ld_still;
     { float want = ld_still > 1.2f ? 22.f : 4.f; ld_stars += (want - ld_stars) * (want > ld_stars ? 0.02f : 0.08f); }
@@ -179,7 +184,7 @@ static void land_view(int top, int H, int foot)                /* the sky from r
         for (y = y0 + 1 + ((x ^ y0) & 1); y < H; y += 2) px(x, y, 2);
     }
     for (i = 0; i < 2; i++) {
-        uint32_t q = W > 120 ? (ld.sec + (uint32_t)i) & 3u : i ? ld.sec : ld.from; int o = W > 120 ? i * 120 : (i ? 120 : 0) - (int)ld.way;
+        uint32_t q = W > 120 ? (ld.sec + (uint32_t)i) & 3u : i ? land_b() : land_a(); int o = W > 120 ? i * 120 : (i ? 120 : 0) - (int)(land_way() + 0.5f);
         if (o <= -120) continue;
         if (ld.kind == 1u) land_thing(LE_BRIDGE, (int)ld.bx[q] - 10 + o, H, foot, day);
         if (ld.el[q]) land_thing(ld.el[q], (int)ld.gx[q] + o, H, foot, day);
