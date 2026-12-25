@@ -10,15 +10,15 @@ C = r'''
 #include "ui.h"
 #include <stdio.h>
 static int16_t mem[SYN_MEM / 2]; void host_midi(uint32_t p) { (void)p; }
-static int fr;
+static int fr, day;                                     /* day: a second run, the same in DAY */
 static void go(int ms) { for (ms = ms * 441 / 320; ms > 0; ms--) { run_block(32); if (++fr % 46 == 0) ui_draw(); } }
-static void shot(const char *n) { char p[99]; int i, w = ui_view == UV_WIDE ? 240 : 120, h = ui_view == UV_WIDE ? 100 : 120; FILE *f; uint32_t c; ui_draw(); sprintf(p, "build/shots/%s.ppm", n); f = fopen(p, "wb"); fprintf(f, "P6 %d %d 255\n", w, h);
+static void shot(const char *n) { char p[99]; int i, w = ui_view == UV_WIDE ? 240 : 120, h = ui_view == UV_WIDE ? 100 : 120; FILE *f; uint32_t c; ui_draw(); sprintf(p, day ? "build/shots/%s-day.ppm" : "build/shots/%s.ppm", n); f = fopen(p, "wb"); fprintf(f, "P6 %d %d 255\n", w, h);
   for (i = 0; i < w * h; i++) { c = ui_rgb(fb[i]); fputc(c >> 16, f); fputc(c >> 8 & 255, f); fputc(c & 255, f); } fclose(f); }
 static void press(int b) { ui_btn(b, 1); ui_btn(b, 0); }
 static void at(int x, int y) { run_cmd(C_TO | (uint32_t)x << 6 | (uint32_t)y); }
-int main(void)
+int main(int argc, char **argv)
 {
-    syn_boot(44100, mem, sizeof mem); run_boot(44100); eng_boot(); out_boot(); crow_here = 1; ui_boot();
+    syn_boot(44100, mem, sizeof mem); run_boot(44100); eng_boot(); out_boot(); crow_here = 1; ui_boot(); (void)argv; day = argc > 1; if (day) P.ink = 7;
     { int i; for (i = 0; i < 8; i++) ui_draw(); shot("boot-1"); for (i = 0; i < 32; i++) ui_draw(); shot("boot-2"); for (i = 0; i < 15; i++) ui_draw(); shot("boot-3"); for (i = 0; i < 38; i++) ui_draw(); shot("screen-boot"); }
     press(B_HOME); press(B_PLAY); at(9, 12); go(2300); at(12, 9); go(700); shot("screen-pond");
     ui_enc(K_2, -1); go(300); shot("screen-dials"); ui_enc(K_2, 1); go(3000);
@@ -29,7 +29,7 @@ int main(void)
     press(B_HOME); go(2500); P.twin = TW_SIDE; at(6, 14); go(500); shot("screen-twin"); P.twin = TW_DEEP; go(900); shot("twin-deep"); P.twin = 0;
     at(14, 10); go(900); ui_key(1, 1); go(800); shot("screen-dive"); ui_key(1, 0); go(900);
     press(B_EDIT); go(300); shot("screen-voice"); press(B_FX); go(300); shot("screen-water"); press(B_GLO); go(300); shot("screen-clock"); press(B_GLO); go(1500); shot("screen-setup");
-    ui_btn(B_SAVE, 1); press(B_HOME); ui_btn(B_SAVE, 0); shot("mark"); go(3000); host_cpu = 31; shot("screen-about");
+    ui_btn(B_SAVE, 1); press(B_HOME); ui_btn(B_SAVE, 0); shot("mark"); go(3000); host_cpu = 31; shot("screen-about"); if (day) return 0;
     press(B_HOME); P.ink = 6; go(2000); shot("screen-mosaic"); press(B_SEL); go(900); shot("mosaic-harmony"); press(B_ENV); go(900); shot("mosaic-out"); press(B_HOME); P.ink = 7; go(900); shot("screen-day"); P.ink = 0;
     ui_view = UV_WIDE; go(900); shot("wide"); ui_view = UV_BARE; go(300); shot("bare"); ui_view = UV_INSTALL; ui_prog = .45f; shot("install"); ui_fail = 1; shot("install-fail"); ui_view = UV_HUB; shot("hub"); ui_view = UV_LOGO; shot("logo"); ui_view = 0;
     press(B_PLAY); go(63000); shot("still-1"); go(5000); shot("still-2"); go(4500); shot("still-3");
@@ -40,12 +40,13 @@ int main(void)
 SRC = [str(R / "src" / f) for f in ("engine.c", "synth.c", "out.c", "run.c", "ui.c")]
 subprocess.run(["gcc", "-g", "-w", "-DCP_WIDE", "-I" + str(R / "src"), "-fsanitize=address,undefined", str(B / "shots.c"), *SRC, "-o", str(B / "shots_")], check=True)
 subprocess.run([str(B / "shots_")], check=True, cwd=R)
+subprocess.run([str(B / "shots_"), "day"], check=True, cwd=R)
 im = {p.stem: Image.open(p).convert("RGB") for p in sorted((B / "shots").glob("*.ppm"))}
 D = R / "docs/img"; D.mkdir(parents=True, exist_ok=True)
 for n, i in im.items():
     if n.startswith("screen-"): i.quantize(16).save(D / f"{n}.png", optimize=True)
 big = lambda i, k: i.resize((i.width * k, i.height * k), 0)
-im["mark"].quantize(8).save(D / "mark.png", optimize=True)
+im["mark"].quantize(8).save(D / "mark.png", optimize=True); im["mark-day"].quantize(8).save(D / "mark-day.png", optimize=True)
 big(im["hub"], 8).quantize(8).save(D / "hub-card.png", optimize=True)
 o = Image.new("RGB", (1200, 630)); w = big(im["wide"], 5); o.paste(w.crop((0, 0, 1200, 500)), (0, 65)); o.quantize(8).save(D / "og.png", optimize=True)
 s = Image.new("RGB", (8 * 250, (len(im) + 7) // 8 * 262), (60, 60, 60))

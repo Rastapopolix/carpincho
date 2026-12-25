@@ -13,7 +13,7 @@ PAGES = {
 bad = 0
 for p, (title, desc) in PAGES.items():
     up = "../" if p else ""
-    nav = "".join(f'<a href="{up}{q}/"{" aria-current=page" if q == p else ""}>{n}</a>' for q, n in NAV) + '<a href="https://github.com/Rastapopolix/carpincho">SOURCE</a>'
+    nav = "".join(f'<a href="{up}{q}/"{" aria-current=page" if q == p else ""}>{n}</a>' for q, n in NAV) + '<a href="https://github.com/Rastapopolix/carpincho">SOURCE</a><button type="button" id="theme">DAY</button>'
     h = f'''<!DOCTYPE html>
 <!-- made by tools/site.py from web/pages/{p or "home"}.html -->
 <html lang="en">
@@ -28,11 +28,12 @@ for p, (title, desc) in PAGES.items():
 <meta property="og:title" content="{title}">
 <meta property="og:description" content="{desc}">
 <meta property="og:image" content="https://rastapopolix.github.io/carpincho/img/og.png">
+<script src="{up}theme.js"></script>
 <link rel="stylesheet" href="{up}style.css">
 </head>
 <body>
 <div class="wrap">
-<header class="top"><a class="brand" href="{up or "./"}"><img src="{up}img/icon.svg" width="32" height="32" alt="">CARPINCHO</a><nav aria-label="Pages">{nav}</nav></header>
+<header class="top"><a class="brand" href="{up or "./"}"><img src="{up}img/brand.svg" width="32" height="32" alt="">CARPINCHO</a><nav aria-label="Pages">{nav}</nav></header>
 <main>
 {(R / "web/pages" / ((p or "home") + ".html")).read_text().strip().replace("@UP@", up)}
 </main>

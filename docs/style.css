@@ -1,7 +1,9 @@
-/* Carpincho's pages, after Soft Wax's: Tessera's face, one ink on black, dotted rules. --ink is the FM-1's ink (site.js) */
+/* Carpincho's pages, after Soft Wax's: Tessera's face, one ink, dotted rules. Night is Tessera's page
+ * grey, the FM-1's screens black on it; day (theme.js) is paper, in the ink of the firmware's own DAY (src/ui.c) */
 @font-face { font-family: "Tessera Mono"; font-display: block; src: url("tessera-mono.woff") format("woff"); }
-:root { --bg: #000; --ink: #88c0ff; --dim: color-mix(in srgb, var(--ink) 72%, #000); --lo: color-mix(in srgb, var(--ink) 30%, #000); --text: #f0f0f0;
+:root { --bg: #111; --ink: #88c0ff; --dim: color-mix(in srgb, var(--ink) 72%, var(--bg)); --lo: color-mix(in srgb, var(--ink) 30%, var(--bg)); --text: #f0f0f0;
   --px: "Tessera Mono", ui-monospace, monospace; --body: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; color-scheme: dark; }
+:root.day { --bg: #ece4d0; --ink: #643c08; --text: #1c1a14; color-scheme: light; }
 * { box-sizing: border-box; min-width: 0; }
 html { background: var(--bg); scroll-padding-top: 16px; }
 body { margin: 0; color: var(--text); font: 15px/1.7 var(--body); }
@@ -48,6 +50,17 @@ footer .by { display: flex; flex-wrap: wrap; gap: 24px; } footer .by img { width
 .screens { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 32px 28px; margin: 0 0 24px; }
 .screens figure { margin: 0; max-width: 252px; } .screens img { width: 100%; height: auto; border: 2px solid var(--lo); padding: 4px; }
 .screens figcaption { font-size: 13px; margin-top: 10px; } .screens b { display: block; font: 16px/1.4 var(--px); }
+/* by day the firmware's own DAY (tools/screens.py) */
+:root.day img[src$="/screen-dials.png"] { content: url("img/screen-dials-day.png"); }
+:root.day img[src$="/screen-wake.png"] { content: url("img/screen-wake-day.png"); }
+:root.day img[src$="/screen-yuzu.png"] { content: url("img/screen-yuzu-day.png"); }
+:root.day img[src$="/screen-harmony.png"] { content: url("img/screen-harmony-day.png"); }
+:root.day img[src$="/screen-voice.png"] { content: url("img/screen-voice-day.png"); }
+:root.day img[src$="/screen-water.png"] { content: url("img/screen-water-day.png"); }
+:root.day img[src$="/screen-out.png"] { content: url("img/screen-out-day.png"); }
+:root.day img[src$="/screen-clock.png"] { content: url("img/screen-clock-day.png"); }
+:root.day img[src$="/screen-setup.png"] { content: url("img/screen-setup-day.png"); }
+:root.day img[src$="/mark.png"] { content: url("img/mark-day.png"); } :root.day img[src$="/brand.svg"] { content: url("img/brand-day.svg"); }
 @media (max-width: 600px) { .wrap { padding: 0 16px; } h1:not(.hero h1) { font-size: 40px; } section { padding: 40px 0; } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 @media print { :root { --bg: #fff; --ink: #000; --text: #000; --dim: #444; --lo: #888; color-scheme: light; } header.top nav, .toc, .btns { display: none; } section { break-inside: avoid; padding: 16px 0; } body { font-size: 10.5pt; } }
