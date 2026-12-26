@@ -16,6 +16,7 @@ static void shot(const char *n) { char p[99]; int i, w = ui_view == UV_WIDE ? 24
   for (i = 0; i < w * h; i++) { c = ui_rgb(fb[i]); fputc(c >> 16, f); fputc(c >> 8 & 255, f); fputc(c & 255, f); } fclose(f); }
 static void press(int b) { ui_btn(b, 1); ui_btn(b, 0); }
 static void at(int x, int y) { run_cmd(C_TO | (uint32_t)x << 6 | (uint32_t)y); }
+static void line(void) { press(B_SEL); press(B_HOME); if (!playing) press(B_PLAY); P.how = H_LINE; at(8, 12); press(B_HOME); go(1500); ui_enc(K_1, 3); ui_enc(K_2, 1); go(1600); shot("screen-line"); }
 int main(int argc, char **argv)
 {
     syn_boot(44100, mem, sizeof mem); run_boot(44100); eng_boot(); out_boot(); crow_here = 1; ui_boot(); (void)argv; day = argc > 1; if (day) P.ink = 7;
@@ -29,10 +30,10 @@ int main(int argc, char **argv)
     press(B_HOME); go(2500); P.twin = TW_SIDE; at(6, 14); go(500); shot("screen-twin"); P.twin = TW_DEEP; go(900); shot("twin-deep"); P.twin = 0;
     at(14, 10); go(900); ui_key(1, 1); go(800); shot("screen-dive"); ui_key(1, 0); go(900);
     press(B_EDIT); go(300); shot("screen-voice"); press(B_FX); go(300); shot("screen-water"); press(B_GLO); go(300); shot("screen-clock"); press(B_GLO); go(1500); shot("screen-setup");
-    ui_btn(B_SAVE, 1); press(B_HOME); ui_btn(B_SAVE, 0); shot("mark"); go(3000); host_cpu = 31; shot("screen-about"); ui_enc(K_1, 1); shot("about-qr"); if (day) return 0;
+    ui_btn(B_SAVE, 1); press(B_HOME); ui_btn(B_SAVE, 0); shot("mark"); go(3000); host_cpu = 31; shot("screen-about"); ui_enc(K_1, 1); shot("about-qr"); if (day) { line(); return 0; }
     press(B_HOME); P.ink = 6; go(2000); shot("screen-mosaic"); press(B_SEL); go(900); shot("mosaic-harmony"); press(B_ENV); go(900); shot("mosaic-out"); press(B_HOME); P.ink = 7; go(900); shot("screen-day"); P.ink = 0;
     ui_view = UV_WIDE; go(900); shot("wide"); ui_view = UV_BARE; go(300); shot("bare"); ui_view = UV_INSTALL; ui_prog = .45f; shot("install"); ui_fail = 1; shot("install-fail"); ui_view = UV_HUB; shot("hub"); ui_view = UV_LOGO; shot("logo"); ui_view = 0;
-    press(B_PLAY); go(63000); shot("still-1"); go(5000); shot("still-2"); go(4500); shot("still-3");
+    press(B_PLAY); go(63000); shot("still-1"); go(5000); shot("still-2"); go(4500); shot("still-3"); line();
     return 0;
 }
 '''

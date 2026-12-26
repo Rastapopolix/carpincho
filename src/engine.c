@@ -17,7 +17,7 @@ const uint8_t SCALE[NSCALE][8] = {                             /* [0]: how many;
     {5, 0, 2, 3, 7, 8}, {7, 0, 1, 3, 5, 7, 8, 10}, {7, 0, 2, 4, 6, 7, 9, 11}, {6, 0, 2, 4, 6, 8, 10}};
 static const uint8_t STACK[NSTACK][3] = {{0, 2, 4}, {0, 3, 6}, {0, 4, 8}, {0, 4, 9}, {0, 1, 4}};
 static uint32_t s16, seed;
-static int px_, py_, hx_, spill_, was_hold;
+static int px_, py_, hx_, spill_, was_hold, turn_at_;
 static float ox_, oy_;                                         /* how far your hand has moved a wake */
 static uint32_t wat, wround; static uint8_t inside[NYZ], led[3];
 
@@ -80,18 +80,39 @@ static void ring_(int v, int vel, float x, float y)
     e->v = (uint8_t)v; e->vel = (uint8_t)vel; e->x = x; e->y = y;
     CP_PUBLISH(); evw++;
 }
-static void hit(int v, int lvl, note_fn out)                   /* lvl: 0..100 of its VEL */
+static void hit_up(int v, int lvl, int up, note_fn out)        /* lvl: 0..100 of its VEL; up: semitones over its note */
 {
     if (!P.on[v]) return;
     if (v < 3) { int d = L.chord[v]; while (d > DEG - 1) d -= SCALE[P.scale % NSCALE][0]; ring_(v, lvl, (float)d, L.y); }
     else ring_(v, lvl, L.x, L.y);
-    out(v, L.midi[v], P.o[v].vel * lvl / 100 < 1 ? 1 : P.o[v].vel * lvl / 100);
+    out(v, L.midi[v] + up, P.o[v].vel * lvl / 100 < 1 ? 1 : P.o[v].vel * lvl / 100);
+}
+static void hit(int v, int lvl, note_fn out) { hit_up(v, lvl, 0, out); }
+/* LINE: the chord's three and yours one at a time, for as long as it stays. k: the turn. By pitch, both octaves together;
+ * a voice sent off leaves its gap */
+static void line_hit(uint32_t k, note_fn out)
+{
+    uint8_t at[8]; int i, j, n = P.octs > 1 ? 8 : 4, o = P.order % OR_COUNT;
+#define PITCH_(a) (L.midi[(a) & 3] + ((a) >> 2) * 12)
+    for (i = 0; i < n; i++) {
+        for (j = i; o != OR_BIRDS && j > 0 && PITCH_(at[j - 1]) > PITCH_(i); j--) at[j] = at[j - 1];
+        at[j] = (uint8_t)i;
+    }
+    switch (o) {
+    case OR_DOWN: i = n - 1 - (int)(k % (uint32_t)n); break;
+    case OR_UD: i = (int)(k % (uint32_t)(2 * n - 2)); if (i >= n) i = 2 * n - 2 - i; break;
+    case OR_RAND: i = (int)rnd_((uint32_t)n - 1u); if (i >= turn_at_) i++; if (i >= n) i = 0; break;   /* never the same place twice running */
+    default: i = (int)(k % (uint32_t)n);
+    }
+    turn_at_ = i; j = at[i];
+    hit_up(j & 3, (j & 3) < 3 ? 80 : 100, (j >> 2) * 12, out);
+#undef PITCH_
 }
 void eng_boot(void)
 {
     int i;
     L.x = L.tx = 7; L.y = L.ty = 9; L.key = L.wake = L.rec = 0; L.at = L.n = 0;
-    s16 = wat = wround = 0; seed = 0xCA2B1u; px_ = 7; py_ = 9; spill_ = was_hold = 0; ox_ = oy_ = 0; evw = 0;
+    s16 = wat = wround = 0; seed = 0xCA2B1u; px_ = 7; py_ = 9; spill_ = was_hold = turn_at_ = 0; ox_ = oy_ = 0; evw = 0;
     led[0] = 57; led[1] = 60; led[2] = 64;
     for (i = 0; i < MV_COUNT; i++) mv[i] = 0;
     for (i = 0; i < NYZ; i++) { inside[i] = 0; L.zx[i] = -1; }
@@ -177,7 +198,7 @@ void eng_step(note_fn out)
         if (q) hit(V_YOU, 100, out);
         break;
     case H_LINE:
-        if (q) { i = (int)(s / r % 4u); hit(i, i < 3 ? 80 : 100, out); }
+        if (q) line_hit(s / r, out);
         break;
     default:
         if (q) {

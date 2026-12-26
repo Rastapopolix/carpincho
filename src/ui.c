@@ -15,7 +15,7 @@ uint8_t led_key[27], led_btn[B_COUNT];                         /* 0 off, 1 dim, 
 uint8_t host_on, host_wants, host_cpu;                         /* the host's: USB HOST running, asked for; the audio's load, % */
 uint8_t ui_view;                                               /* the site's: UV_ in ui.h; the FM-1's is UV_PANEL */
 float ui_prog; uint8_t ui_fail;
-static int page, ws, zs, os, vs, keys_at;                      /* the page; the wake, yuzu, output and voice in hand; the keys' first column */
+static int page, ln, ws, zs, os, vs, keys_at;                  /* the page; POND: LINE's knobs; the wake, yuzu, output and voice in hand; the keys' first column */
 static float home_t, show_t, msg_t, boot_t, idle_t, about_t;
 static uint8_t about_qr;                                /* ABOUT: the manual's code in place of the mark */
 static const char *msg;
@@ -60,7 +60,7 @@ void ui_pond(int n)                                            /* a pond, its co
     const seed_t *s = &SEED[n % NPOND];
     int i;
     P.ver = 1; P.home = (uint8_t)(n % NPOND);
-    P.bpm = s->bpm; P.root = s->root; P.scale = s->scale; P.stack = s->stack; P.lead = 1; P.how = s->how; P.rate = s->rate; P.twin = s->twin; P.dive = 0;
+    P.bpm = s->bpm; P.root = s->root; P.scale = s->scale; P.stack = s->stack; P.lead = 1; P.how = s->how; P.rate = s->rate; P.twin = s->twin; P.dive = 0; P.order = OR_BIRDS; P.octs = 1;
     P.echo = s->echo; P.time = s->time; P.fdbk = s->fdbk; P.rvrb = s->rvrb;
     P.tone[0] = s->tb; P.ratio[0] = s->rb; P.atk[0] = s->ab; P.dec[0] = s->db; P.tone[1] = s->ty; P.ratio[1] = s->ry; P.atk[1] = s->ay; P.dec[1] = s->dy;
     for (i = 0; i < 4; i++) P.on[i] = 1;
@@ -83,7 +83,7 @@ void ui_boot(void)
     P.ink = INK_BLUE; P.mclk = P.cclk = P.cin = 0;
     for (i = 0; i < 4; i++) { P.o[i].out = O_FM1; P.o[i].och = 0; P.o[i].len = i < 3 ? 6 : 2; P.o[i].vel = i < 3 ? 84 : 96; }
     ui_pond(0);
-    page = PG_POND; ws = zs = os = vs = 0; keys_at = 3; un_n = un_at = un_key = 0; un_t = msg_t = show_t = idle_t = 0;
+    page = PG_POND; ln = ws = zs = os = vs = 0; keys_at = 3; un_n = un_at = un_key = 0; un_t = msg_t = show_t = idle_t = 0;
     X_ = 7; Y_ = 9; dive_ = 0; tt = 0; rgn = 0; evr = evw; boot_t = 0.001f;
     for (i = 0; i < 9; i++) rg[i].on = 0;
     for (i = 0; i < NYZ; i++) zo[i] = zv[i] = 0;
@@ -129,6 +129,7 @@ void ui_key(int k, int down)
 }
 void ui_btn(int b, int down)
 {
+    int i;
     if (b < 0 || b >= B_COUNT) return;
     if (b == B_SAVE) {
         save_on = (uint8_t)down;
@@ -136,6 +137,7 @@ void ui_btn(int b, int down)
         return;
     }
     if (!down) return;
+    i = page == PG_POND && boot_t <= 0 && idle_t <= 60.f;      /* the pond is up already */
     if (save_on) {
         save_used = 1;
         if (b == B_OCTD) { do_undo(); return; }
@@ -143,7 +145,7 @@ void ui_btn(int b, int down)
     }
     woke();
     switch (b) {
-    case B_HOME: page = PG_POND; break;
+    case B_HOME: ln = i && !ln; show_t = 0; page = PG_POND; break;
     case B_SEQ: if (page == PG_WAKE) ws = (ws + 1) % NWK; page = PG_WAKE; break;
     case B_ARP: if (page == PG_YUZU) { int i; for (i = 0; i < NYZ; i++) { zs = (zs + 1) % NYZ; if (P.z[zs].on) break; } } page = PG_YUZU; break;
     case B_LFO: drop_yuzu(); break;
@@ -172,7 +174,12 @@ static void knob(int k, int d)
     if (page == PG_YUZU && !z->on) { say("LFO DROPS ONE"); return; }
     if (page == PG_WAKE && L.rec) return;
     if (page == PG_SETUP && !k) { host_wants = d > 0; return; }
-    change(0x100u + (uint32_t)page * 64u + (uint32_t)(page == PG_WAKE ? ws : page == PG_YUZU ? zs : page == PG_OUT ? os : page == PG_VOICE ? vs : 0) * 4u + (uint32_t)k);
+    change(0x100u + (uint32_t)page * 64u + (uint32_t)(page == PG_WAKE ? ws : page == PG_YUZU ? zs : page == PG_OUT ? os : page == PG_VOICE ? vs : page == PG_POND ? ln : 0) * 4u + (uint32_t)k);
+    if (page == PG_POND && ln) {                               /* HOME again: LINE */
+        if (k == 0) P.order = (uint8_t)turn(P.order, d, OR_COUNT); else if (k == 1) P.octs = add(P.octs, d, 1, 2); else return;
+        if (P.how != H_LINE || mv[MV_SPILL]) say("FOR PLAY: LINE");
+        return;
+    }
     switch (page * 4 + k) {
     case PG_POND * 4: P.how = (uint8_t)turn(P.how, d, H_COUNT); break;
     case PG_POND * 4 + 1: P.rate = add(P.rate, d, 0, NRATE - 1); break;
@@ -217,7 +224,7 @@ void ui_enc(int e, int d)
     if (page == PG_ABOUT && e == K_1) { about_qr = d > 0; return; }   /* right: the manual's code; left: the mark */
     woke();
     d = lim(d, -21, 21);
-    if (e == K_SELECT && !save_on) { page = lim(page + d, PG_POND, PG_SETUP); return; }   /* the pages, in order */
+    if (e == K_SELECT && !save_on) { page = lim(page + d, PG_POND, PG_SETUP); ln = 0; return; }   /* the pages, in order */
     if (e == K_PRESETS) { run_cmd(C_NUDGE | (uint32_t)(d + 32) << 6 | 32u); return; }
     if (e == K_ALGO) { run_cmd(C_NUDGE | 32u << 6 | (uint32_t)(d + 32)); return; }
     if (e == K_SELECT) {                                       /* SAVE held: another pond */
@@ -295,11 +302,14 @@ static void dials(void)
     static const char *const SCN[NSCALE] = {"MIN", "DOR", "MAJ", "PENT", "HIRA", "PHR", "LYD", "WHOL"}, *const STN[NSTACK] = {"3RDS", "4THS", "5THS", "WIDE", "2NDS"};
     static const char *const RTN[NRATIO] = {"1/2", "1", "2", "3", "3.5"}, *const TMN[NTIME] = {"1/16", "1/8", "1/8.", "1/4"};
     static const char *const ON[O_COUNT] = {"FM-1", "MIDI", "CROW", "JF", "W/"}, *const CR[CR_COUNT] = {"1/2", "3/4", "1/2E", "3/4E", "TR1", "TR2", "TR3", "TR4"};
+    static const char *const ORD[OR_COUNT] = {"BIRDS", "UP", "DOWN", "U+D", "RAND"};
     static const char *const CK[5] = {"OFF", "OUT1", "OUT2", "OUT3", "OUT4"};
     const wake_t *w = &P.w[ws]; const yuzu_t *z = &P.z[zs]; const dest_t *o = &P.o[os];
     fill(0, 10, 120, 37, 0);
     switch (page) {
-    case PG_POND: list(0, "PLAY", HOW[P.how % H_COUNT]); dial(1, "RATE", RATE[P.rate % NRATE], P.rate * 250); list(2, "TWIN", TW[P.twin % TW_COUNT]); dial(3, "DIVE", num(P.dive), P.dive * 10); break;
+    case PG_POND:
+        if (ln) { list(0, "ORDR", ORD[P.order % OR_COUNT]); list(1, "OCTS", num(P.octs)); break; }
+        list(0, "PLAY", HOW[P.how % H_COUNT]); dial(1, "RATE", RATE[P.rate % NRATE], P.rate * 250); list(2, "TWIN", TW[P.twin % TW_COUNT]); dial(3, "DIVE", num(P.dive), P.dive * 10); break;
     case PG_WAKE:
         if (!w->rec) { text("AN EMPTY WAKE", 3, 16, 1); text("REC, THEN SWIM", 3, 27, 2); break; }
         list(0, "LEN", len_name(L.rec ? 8 : w->n)); dial(1, "DRFT", plus(w->drift - 4), w->drift * 125); dial(2, "PULL", num(w->pull), w->pull * 10);
@@ -357,8 +367,8 @@ static void panel(void)
     chord_name(nm);
     switch (page) {
     case PG_POND:
-        if (show_t > 0) { pond_view(49, 109, 1); dials(); } else pond_view(9, 109, 1);
-        head(nm, 0); foot("POND", "WAKE", "YUZU", 0); break;
+        if (show_t > 0 || ln) { pond_view(49, 109, 1); dials(); } else pond_view(9, 109, 1);
+        head(ln ? "LINE" : nm, 0); foot("POND", "WAKE", "YUZU", 0); break;
     case PG_WAKE:
         pond_view(49, 109, 0); dials();
         if (L.wake != ws + 1 && !L.rec) path(&P.w[ws]);

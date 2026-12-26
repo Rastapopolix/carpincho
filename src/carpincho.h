@@ -12,6 +12,7 @@
 #define WMAX 128                                               /* a wake's 16ths at most: 8 bars */
 enum { V_B1, V_B2, V_B3, V_YOU, V_BELL };                      /* the voices: three birds, you, a yuzu */
 enum { H_CHORD, H_SPILL, H_LINE, H_ROAM, H_COUNT };            /* PLAY */
+enum { OR_BIRDS, OR_UP, OR_DOWN, OR_UD, OR_RAND, OR_COUNT };     /* LINE's ORDR */
 enum { TW_OFF, TW_SIDE, TW_DEEP, TW_COUNT };                   /* TWIN */
 enum { MV_DIVE, MV_TWIN, MV_SPILL, MV_HOLD, MV_COUNT };        /* the first four black keys */
 enum { NRATE = 5, NSCALE = 8, NSTACK = 5, NTIME = 4, NRATIO = 5 };
@@ -22,6 +23,7 @@ typedef struct { uint8_t on, x, y, key, note, by, goes, vel; } yuzu_t;   /* key:
 typedef struct { uint8_t n, rec, drift, pull, fade, xy[WMAX][2]; } wake_t;   /* n: its loop; rec: what was swum; drift: + 4 */
 typedef struct {                                               /* what a project will save: bytes only */
     uint8_t ver, home, bpm, root, scale, stack, lead, how, rate, twin, dive;
+    uint8_t order, octs;                                       /* LINE: OR_, 1 or 2 octaves */
     uint8_t on[4];
     uint8_t echo, time, fdbk, rvrb;
     uint8_t tone[2], ratio[2], atk[2], dec[2];                 /* the birds', yours */

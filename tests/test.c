@@ -44,6 +44,21 @@ int main(void)
     /* how it plays: 32 sixteenths standing still, RATE 1/8 */
     { static const int W[H_COUNT][4] = {{8, 8, 8, 16}, {4, 4, 4, 16}, {4, 4, 4, 4}, {-1, -1, -1, -1}};
       for (k = 0; k < H_COUNT; k++) { char t[64]; int g = 1; fresh(); P.how = k; eng_start(); for (i = 0; i < 32; i++) eng_step(out); for (i = 0; i < 4; i++) g &= W[k][i] < 0 ? 1 : heard_v[i] == W[k][i]; sprintf(t, "PLAY %d: the birds' and your notes", k); ok(t, g && nnote > 4); if (!g) printf("  %d %d %d %d\n", heard_v[0], heard_v[1], heard_v[2], heard_v[3]); } }
+    /* LINE: its order and octaves, standing still on C E G */
+    { static const char *const ON[OR_COUNT] = {"BIRDS", "UP", "DOWN", "U+D", "RAND"}; int o, oc;
+      for (oc = 1; oc < 3; oc++) for (o = 0; o < OR_COUNT; o++) {
+        int got[28], g = 1, q, j, len = o == OR_UD ? 8 * oc - 2 : 4 * oc, lo = 999, hi = 0, seen = 0; char t[64];
+        fresh(); P.how = H_LINE; P.order = (uint8_t)o; P.octs = (uint8_t)oc; P.rate = 4; P.lead = 0; eng_to(0, 9); settle(); eng_start();
+        for (i = 0; i < 28; i++) { nnote = 0; for (j = 0; j < 5; j++) last_m[j] = -1; eng_step(out); g &= nnote == 1; for (q = -1, j = 0; j < 5; j++) if (last_m[j] >= 0) q = last_m[j]; got[i] = q; if (q < lo) lo = q; if (q > hi) hi = q; }
+        if (o != OR_RAND) for (i = len; i < 28; i++) g &= got[i] == got[i - len];
+        for (i = 1; i < 4 * oc; i++) { if (o == OR_UP || o == OR_UD) g &= got[i] > got[i - 1]; if (o == OR_DOWN) g &= got[i] < got[i - 1]; }
+        if (o == OR_UD) for (i = 4 * oc; i < len; i++) g &= got[i] < got[i - 1];
+        if (o == OR_RAND) for (i = 1; i < 28; i++) { g &= got[i] != got[i - 1]; seen |= got[i] != got[i % 4]; }
+        if (o == OR_RAND) g &= seen;
+        g &= hi == L.midi[V_YOU] + 12 * (oc - 1) && lo == L.midi[0];
+        if (o == OR_BIRDS) for (i = 0; i < 4 * oc; i++) g &= got[i] == L.midi[i & 3] + 12 * (i >> 2);
+        sprintf(t, "LINE, %s, %d octave%s: one note a turn, in its order", ON[o], oc, oc > 1 ? "s" : ""); ok(t, g); if (!g) { for (i = 0; i < 28; i++) printf(" %d", got[i]); puts(""); } }
+      fresh(); P.how = H_LINE; P.order = OR_UP; mv[MV_HOLD] = 1; eng_to(3, 3); settle(); eng_step(out); i = L.chord[0]; eng_to(9, 12); settle(); eng_step(out); ok("LINE with HOLD: the chord stays, yours moves", L.chord[0] == i && L.midi[V_YOU] == note_midi(19)); mv[MV_HOLD] = 0; }
     fresh(); P.on[1] = 0; for (i = 0; i < 16; i++) eng_step(out); ok("a bird sent off is silent", !heard_v[1] && heard_v[0] && heard_v[2]);
     /* wakes */
     fresh(); eng_rec(0); for (i = 0; i < 13; i++) { eng_to(i, 4); eng_step(out); } eng_rec(0);
@@ -75,6 +90,9 @@ int main(void)
 #define ON(b) (ui_draw(), led_btn[b] == 2)                      /* its page is up */
     { int x = L.tx, h = P.home; press(B_HOME); ui_enc(K_SELECT, 1); run_block(32); ok("SELECT: the next page, the animal stays", ON(B_SEQ) && L.tx == x && P.home == h); ui_enc(K_SELECT, 1); ok("  then YUZU", ON(B_ARP));
       ui_enc(K_SELECT, 20); ok("  it stops at the last, SETUP", ON(B_GLO)); ui_enc(K_PRESETS, 1); run_block(32); ok("  PRESETS steers there too", ON(B_GLO) && L.tx == x + 1); ui_enc(K_SELECT, -21); ok("  and at the first, POND", ON(B_HOME)); }
+    press(B_SEL); press(B_HOME); n = P.how; ui_enc(K_1, 1); ok("HOME: KNOB 1 is PLAY", P.how == (n + 1) % H_COUNT); ui_enc(K_1, -1);
+    press(B_HOME); ui_enc(K_1, 1); ui_enc(K_2, 5); ok("HOME again: LINE's ORDR and OCTS, PLAY as it was", P.order == OR_UP && P.octs == 2 && P.how == n && ON(B_HOME)); k = P.dive; ui_enc(K_4, 3); ok("  KNOB 4 does nothing there", P.dive == k);
+    press(B_HOME); ui_enc(K_4, 1); ok("  HOME a third time: the pond's own", P.dive == k + 4); ui_enc(K_4, -1); press(B_HOME); ui_btn(B_SAVE, 1); press(B_HOME); ui_btn(B_SAVE, 0); press(B_HOME); ui_enc(K_4, 1); ok("  back from ABOUT: the pond's own", P.dive == k + 4); ui_enc(K_4, -1); P.order = OR_BIRDS; P.octs = 1;
     press(B_LFO); ok("LFO drops a yuzu where it swims", P.z[0].on && P.z[0].y == 9); run_cmd(C_TO | 7 << 6 | 9); ms(3000); press(B_LFO); ok("  and takes it out again", !P.z[0].on);
     P.ink = 6; P.o[1].out = O_WS; ui_btn(B_SAVE, 1); ui_enc(K_SELECT, 1); ui_btn(B_SAVE, 0); ok("SAVE held, SELECT: another pond, the ink and the outputs as they were", P.home == 0 && P.ink == 6 && P.o[1].out == O_WS && ON(B_HOME));
     /* the colours: Tessera's inks, or a shade of one over its ground */
