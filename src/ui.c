@@ -17,6 +17,7 @@ uint8_t ui_view;                                               /* the site's: UV
 float ui_prog; uint8_t ui_fail;
 static int page, ws, zs, os, vs, keys_at;                      /* the page; the wake, yuzu, output and voice in hand; the keys' first column */
 static float home_t, show_t, msg_t, boot_t, idle_t, about_t;
+static uint8_t about_qr;                                /* ABOUT: the manual's code in place of the mark */
 static const char *msg;
 static uint8_t mv_was; static float mv_t[MV_COUNT];
 static const uint8_t WK[16] = {0, 2, 4, 6, 7, 9, 11, 12, 14, 16, 18, 19, 21, 23, 24, 26}, BK[11] = {1, 3, 5, 8, 10, 13, 15, 17, 20, 22, 25};
@@ -138,7 +139,7 @@ void ui_btn(int b, int down)
     if (save_on) {
         save_used = 1;
         if (b == B_OCTD) { do_undo(); return; }
-        if (b == B_HOME) { page = PG_ABOUT; about_t = 0; return; }
+        if (b == B_HOME) { page = PG_ABOUT; about_t = 0; about_qr = 0; return; }
     }
     woke();
     switch (b) {
@@ -213,6 +214,7 @@ void ui_enc(int e, int d)
 {
     int i;
     if (!d) return;
+    if (page == PG_ABOUT && e == K_1) { about_qr = d > 0; return; }   /* right: the manual's code; left: the mark */
     woke();
     d = lim(d, -21, 21);
     if (e == K_SELECT && save_on) { save_used = 1; page = lim(page + d, PG_POND, PG_SETUP); return; }   /* SAVE held: the pages, in order */
@@ -376,10 +378,11 @@ static void panel(void)
         text(INKN[P.ink % NINK], 66, 25, 2); inv(crow_here ? "CROW HERE" : host_on ? "NO CROW" : "HOST IS OFF", 3, 100, 2);
         head("SETUP", 0); foot("OUT", "CLOCK", "SETUP", 2); break;
     default:
+        if (about_qr) { qr_view(); break; }
         mark();
         if (about_t > 2.5f) {
             const char *n = num(host_cpu);
-            fill(0, 99, 120, 21, 0); fill(0, 100, 120, 1, 1);
+            fill(0, 90, 120, 30, 0); fill(0, 91, 120, 1, 1); text("KNOB 1 > MANUAL", 2, 94, 1);
             text("CARPINCHO", 2, 103, 1); text(CP_BUILD, 120 - tw(CP_BUILD), 103, 2); text("THEO DAINIS", 2, 112, 2);
             text("%", 115, 112, 2); text(n, 114 - tw(n), 112, 2); text("LOAD", 73, 112, 2);
         }

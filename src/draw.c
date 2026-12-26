@@ -4,6 +4,7 @@
 #include "mo_font.h"
 #include "sprites.h"
 #include "mark.h"
+#include "about_qr.h"
 #ifdef CP_WIDE                                                 /* (the browser: the project page's wide pond too) */
 static int W = 120;
 #define FB_N (240 * 120)
@@ -314,6 +315,15 @@ static void legs(int y, float q)                               /* the waterline 
 static void three(int x, int y) { int i; for (i = 0; i < 3; i++) spr(S_BIRD, x + i * 8, y + (i == 0), 0, vi(i)); }
 #endif
 static int mark_at(int x, int y) { return MARK[(y * 120 + x) >> 2] >> (6 - 2 * (x & 3)) & 3; }
+/* ABOUT's second picture: the code that opens the manual, dark on light, night or day: six pixels a module, four modules clear round it */
+static void qr_view(void)
+{
+    const int day = P.ink % NINK == INK_DAY, light = day ? 0 : 1, dark = day ? 1 : 0; int x, y;
+    text("MANUAL", 2, 1, 1);
+    fill(4, 9, 3 * ABOUT_QR_N + 24, 3 * ABOUT_QR_N + 24, light);
+    for (y = 0; y < ABOUT_QR_N; y++) for (x = 0; x < ABOUT_QR_N; x++)
+        if (ABOUT_QR[y] >> (ABOUT_QR_N - 1 - x) & 1u) fill(16 + 3 * x, 21 + 3 * y, 3, 3, dark);
+}
 static void mark(void) { int x, y; for (y = 0; y < 120; y++) for (x = 0; x < 120; x++) px(x, y, mark_at(x, y)); }
 /* power on, 3.6 s at most: it swims in, stands up out of the water, three birds land, and the name */
 static int boot_view(float t)

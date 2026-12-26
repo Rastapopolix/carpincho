@@ -9,3 +9,4 @@ gcc -g -O1 -w -Isrc -fsanitize=address,undefined tests/land_test.c src/engine.c 
 ./build/land_test
 python3 tests/app_host.py tests/app_test.c build/app_test
 ./build/app_test
+python3 tests/about_qr_test.py

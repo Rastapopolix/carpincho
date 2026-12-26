@@ -46,6 +46,7 @@ int main(void)
     btn(3); enc(2, 2); ok("SEL, KNOB 1: ROOT", cp_P.root == 4); hold(9); btn(0); let(9); ok("SAVE held, OCT-: undone", cp_P.root == 2);
     btn(8); hold(9); enc(0, 1); let(9); ok("SAVE held, SELECT: WAKE, SEQ lit", cp_led_btn[9] == 2 && cp_led_btn[6] == 1);
     hold(9); btn(8); let(9); ok("SAVE held, HOME: ABOUT", cp_led_btn[6] == 1);
+    i = cp_P.how; enc(2, 1); ok("  KNOB 1 right: the manual's code", cp_about_qr == 1 && cp_page == cp_PG_ABOUT); enc(2, -1); ok("  left: the mark", !cp_about_qr && cp_P.how == i);
     btn(12); audio(50); ok("PLAY again: stopped", !cp_playing);
     usb.up = 1; usb.config = 1; mo_r = mo_w; btn(4); enc(2, 1); btn(12); audio(100); ok("bird 1 to MIDI: a note on channel 1", out_n(0x90) >= 1); btn(12); audio(20); ok("  let go at STOP", out_n(0x80) >= 1);
     btn(7); btn(7); enc(2, 1); app_usb_host(); ok("SETUP: HOST asks the platform for the port", uh.want == 1);
