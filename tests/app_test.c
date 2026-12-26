@@ -38,13 +38,13 @@ int main(void)
     for (i = 0; i < 240 * 240; i++) { unsigned c = swap16(scr[i]); if (c == cp_ui_pal(1)) lit++; else if (c && c != cp_ui_pal(2) && c != cp_ui_pal(3)) other++; }
     ok("the power-on is drawn, in the ink and its dims only", blits >= 2 && lit > 1500 && !other);
     btn(8); audio(300); ok("silent until something moves", peak == 0);
-    enc(0, 3); audio(1500); ok("SELECT: it swims, and is heard though stopped", cp_L.tx == 10 && peak > 500); peak = 0; audio(9000);
+    enc(6, 3); audio(1500); ok("PRESETS: it swims, and is heard though stopped", cp_L.tx == 10 && peak > 500); peak = 0; audio(9000);
     btn(12); audio(3000); ok("PLAY: the pond sounds", cp_playing && peak > 1000 && peak < 32768);
     key(26, 1); key(26, 0); audio(50); ok("the last white key: a column", cp_L.tx == 18);
     key(1, 1); audio(500); ok("the first black key held: under", cp_mv[0]); for (i = 0; i < 12; i++) app_frame(fm1_ms += 34); key(1, 0); ok("  let go: up again", !cp_mv[0]);
     fm1_in.notes_pressed |= 2u; app_frame(fm1_ms += 40); ok("  a tap shorter than a frame is still a tap", cp_mv[0]); fm1_in.notes_pressed |= 2u; app_frame(fm1_ms += 40); ok("  and the next one ends it", !cp_mv[0]);
     btn(3); enc(2, 2); ok("SEL, KNOB 1: ROOT", cp_P.root == 4); hold(9); btn(0); let(9); ok("SAVE held, OCT-: undone", cp_P.root == 2);
-    btn(8); hold(9); enc(0, 1); let(9); ok("SAVE held, SELECT: WAKE, SEQ lit", cp_led_btn[9] == 2 && cp_led_btn[6] == 1);
+    btn(8); enc(0, 1); ok("SELECT: WAKE, SEQ lit", cp_led_btn[9] == 2 && cp_led_btn[6] == 1); i = cp_P.home; hold(9); enc(0, 1); let(9); ok("SAVE held, SELECT: another pond, still WAKE", cp_P.home == (i + 1) % 5 && cp_led_btn[9] == 2); hold(9); enc(0, -1); let(9);
     hold(9); btn(8); let(9); ok("SAVE held, HOME: ABOUT", cp_led_btn[6] == 1);
     i = cp_P.how; enc(2, 1); ok("  KNOB 1 right: the manual's code", cp_about_qr == 1 && cp_page == cp_PG_ABOUT); enc(2, -1); ok("  left: the mark", !cp_about_qr && cp_P.how == i);
     btn(12); audio(50); ok("PLAY again: stopped", !cp_playing);

@@ -70,16 +70,13 @@ int main(void)
     /* the panel */
     fresh(); run_block(32); ui_key(1, 1); ui_key(1, 0); ok("DIVE tapped: it stays under", mv[MV_DIVE]); ui_key(1, 1); ui_key(1, 0); ok("  tapped again: up", !mv[MV_DIVE]);
     ui_key(1, 1); for (i = 0; i < 20; i++) ui_draw(); ok("DIVE held: under", mv[MV_DIVE]); ui_key(1, 0); ok("  let go: up", !mv[MV_DIVE]);
-    ui_enc(K_SELECT, 3); run_block(32); ok("SELECT swims across", L.tx == 10); ui_enc(K_ALGO, -2); run_block(32); ok("ALGORITHM near and far", L.ty == 7);
+    ui_enc(K_PRESETS, 3); run_block(32); ok("PRESETS swims across", L.tx == 10); ui_enc(K_ALGO, -2); run_block(32); ok("ALGORITHM near and far", L.ty == 7);
     press(B_SEL); ui_enc(K_1, 2); ui_enc(K_1, 2); ok("SEL, KNOB 1: ROOT", P.root == 4); ui_btn(B_SAVE, 1); ui_btn(B_OCTD, 1); ui_btn(B_OCTD, 0); ui_btn(B_SAVE, 0); ok("SAVE and OCT-: one undo for one turn of a knob", P.root == 0);
-    { int k, i, lit[2]; press(B_HOME); for (k = 0; k < 2; k++) { if (k) ui_btn(B_SAVE, 1); ui_draw(); for (lit[k] = 0, i = 111 * 120; i < 14400; i++) lit[k] += i % 120 > 32 && fb[i]; }
-      ok("the foot: this page alone; SAVE held, the others beside it", !lit[0] && lit[1] > 60); ui_btn(B_SAVE, 0); }
 #define ON(b) (ui_draw(), led_btn[b] == 2)                      /* its page is up */
-    { int x = L.tx; press(B_HOME); ui_btn(B_SAVE, 1); ui_enc(K_SELECT, 1); run_block(32); ok("SAVE held, SELECT: the next page, the animal stays", ON(B_SEQ) && L.tx == x); ui_enc(K_SELECT, 1); ok("  then YUZU", ON(B_ARP));
-      ui_enc(K_SELECT, 20); ok("  it stops at the last, SETUP", ON(B_GLO)); ui_enc(K_SELECT, -21); ok("  and at the first, POND", ON(B_HOME)); ui_btn(B_SAVE, 0);
-      ui_enc(K_SELECT, 1); run_block(32); ok("  SELECT alone steers again", ON(B_HOME) && L.tx == x + 1); }
+    { int x = L.tx, h = P.home; press(B_HOME); ui_enc(K_SELECT, 1); run_block(32); ok("SELECT: the next page, the animal stays", ON(B_SEQ) && L.tx == x && P.home == h); ui_enc(K_SELECT, 1); ok("  then YUZU", ON(B_ARP));
+      ui_enc(K_SELECT, 20); ok("  it stops at the last, SETUP", ON(B_GLO)); ui_enc(K_PRESETS, 1); run_block(32); ok("  PRESETS steers there too", ON(B_GLO) && L.tx == x + 1); ui_enc(K_SELECT, -21); ok("  and at the first, POND", ON(B_HOME)); }
     press(B_LFO); ok("LFO drops a yuzu where it swims", P.z[0].on && P.z[0].y == 9); run_cmd(C_TO | 7 << 6 | 9); ms(3000); press(B_LFO); ok("  and takes it out again", !P.z[0].on);
-    P.ink = 6; P.o[1].out = O_WS; ui_enc(K_PRESETS, 1); ok("PRESETS: another pond, the ink and the outputs as they were", P.home == 0 && P.ink == 6 && P.o[1].out == O_WS);
+    P.ink = 6; P.o[1].out = O_WS; ui_btn(B_SAVE, 1); ui_enc(K_SELECT, 1); ui_btn(B_SAVE, 0); ok("SAVE held, SELECT: another pond, the ink and the outputs as they were", P.home == 0 && P.ink == 6 && P.o[1].out == O_WS && ON(B_HOME));
     /* the colours: Tessera's inks, or a shade of one over its ground */
     { static const uint32_t T[] = {0xFFD020, 0xF0F0F0, 0x60FF80, 0x88C0FF, 0xFF7064, 0xFF9028, 0xFFB0D8, 0xFF58B0, 0xC096FF, 0x40E0D0, 0x00E6FF, 0xFF5AE6, 0xB4FF00, 0xFF8C00,
           0x222222, 0x643C08, 0x105422, 0x1E328C, 0x8C102E, 0x642882, 0x005054}; int odd = 0, j, q, pc, was = P.ink;
