@@ -2,8 +2,10 @@
 
 An instrument you steer, for the M-VAVE FM-1. One animal, one pond: across is the chord, near and far is the melody.
 GPL-3.0-only. On Tessera's platform (Theo Dainis), itself from Melodee (keremimo) and Felucca (Leo Kuroshita, Hügelton
-Instruments). Steering harmony with one pointer is Laurie Spiegel's idea, from Music Mouse (1986), by way of
-[mouse](https://norns.community/mouse) for monome norns by cfd90. No code from either.
+Instruments).
+
+**Inspired by** [mouse](https://norns.community/mouse) for monome norns, by cfd90, and through it by Laurie Spiegel's Music
+Mouse (1986), whose idea it is to steer harmony with one pointer. No code from either.
 
 **Status: a first test build, not yet run on an FM-1.** The whole firmware runs on a PC (`./test.sh`). Nothing is written
 to flash, so nothing is saved.

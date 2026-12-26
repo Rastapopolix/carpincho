@@ -37,7 +37,7 @@ for p, (title, desc) in PAGES.items():
 <main>
 {(R / "web/pages" / ((p or "home") + ".html")).read_text().strip().replace("@UP@", up)}
 </main>
-<footer><div class="by"><img src="{up}img/mark.png" alt="The maker's mark: a herdboy plays his flute on an ox that wades home"><div><p class="px">BY THEO DAINIS</p><p>Made with Claude. GPL-3.0. On <a href="https://github.com/Rastapopolix/tessera">Tessera</a>'s FM-1 platform, which comes from Melodee and Felucca.</p><p>Steering harmony with one pointer is Laurie Spiegel's idea, from Music Mouse (1986), by way of <a href="https://norns.community/mouse">mouse</a> for monome norns by cfd90. No connection with either, or with monome, Mannequins or M-VAVE.</p></div></div></footer>
+<footer><div class="by"><img src="{up}img/mark.png" alt="The maker's mark: a herdboy plays his flute on an ox that wades home"><div><p class="px">BY THEO DAINIS</p><p>Made with Claude. GPL-3.0. On <a href="https://github.com/Rastapopolix/tessera">Tessera</a>'s FM-1 platform, which comes from Melodee and Felucca.</p><p>Inspired by Laurie Spiegel's Music Mouse (1986), whose idea it is to steer harmony with one pointer, and by <a href="https://norns.community/mouse">mouse</a> for monome norns by cfd90. No connection with either, or with monome, Mannequins or M-VAVE.</p></div></div></footer>
 </div>
 </body>
 </html>
