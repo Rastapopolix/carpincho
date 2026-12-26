@@ -23,10 +23,10 @@
 .wrap { max-width: 1120px; } #fm canvas { cursor: crosshair; touch-action: none; }
 .spy { border: 2px solid var(--dim); padding: 12px; min-height: 11.5em; font-size: 14px; line-height: 1.5; color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; }
 </style>
-<h1 style="margin-top:12px">Try it</h1><p>Switch it on, press PLAY, then point at the pond, or turn SELECT and ALGORITHM: drag up or down. This is the firmware's own code and sound.</p>
+<h1 style="margin-top:12px">Try it</h1><p>Switch it on, press PLAY, then point at the pond, or turn PRESETS and ALGORITHM: drag up or down. This is the firmware's own code and sound.</p>
 <div id="fm"></div>
-<p class="note" style="margin-top:14px">Shift-click holds a button or a key down: SAVE, then turn SELECT for the other pages. No sound on an iPhone? Turn silent mode off.</p>
-<section><h2>Try this first</h2><ol><li>Press <b>PLAY</b>. Turn <b>SELECT</b>: the birds change chord. Turn <b>ALGORITHM</b>: your melody climbs.</li><li>Hold <b>DIVE</b>, the first key of the top row, then let go.</li><li>Press <b>REC</b>, swim for a bar or two, press <b>REC</b> again. It loops. Steer against it.</li><li>Press <b>LFO</b> to drop a yuzu where you are, and swim back through it.</li><li>Turn <b>PRESETS</b> for another pond.</li></ol></section>
+<p class="note" style="margin-top:14px">Shift-click holds a button or a key down: SAVE, then turn SELECT for another pond. No sound on an iPhone? Turn silent mode off.</p>
+<section><h2>Try this first</h2><ol><li>Press <b>PLAY</b>. Turn <b>PRESETS</b>: the birds change chord. Turn <b>ALGORITHM</b>: your melody climbs.</li><li>Hold <b>DIVE</b>, the first key of the top row, then let go.</li><li>Press <b>REC</b>, swim for a bar or two, press <b>REC</b> again. It loops. Steer against it.</li><li>Press <b>LFO</b> to drop a yuzu where you are, and swim back through it.</li><li>Turn <b>SELECT</b> for the other pages. Hold <b>SAVE</b> and turn it for another pond.</li></ol></section>
 <section><h2>The top row</h2><dl><dt>1 to 4</dt><dd>DIVE, TWIN, SPILL, HOLD: tap one and it stays, hold one and it ends when you let go</dd><dt>5 to 8</dt><dd>BIRD 1, BIRD 2, BIRD 3, YOU: send that voice off, or call it back</dd><dt>9 to 11</dt><dd>WAKE A, B, C: start a recorded swim, or stop it</dd></dl><p>The bottom row swims to a column. Each control's name shows under the FM-1.</p></section>
 <section><h2>What it would send</h2><p>Press <b>ENV</b>, then turn <b>KNOB 1</b>: MIDI, CROW, JF or W/. The lines show here. A web page can't reach your crow, so you hear the built-in voice.</p><pre id="spy" class="spy">Nothing sent yet.</pre></section>
 <section><h2>From a computer keyboard</h2><dl><dt>Arrow keys</dt><dd>Steer</dd><dt>Space, Enter</dt><dd>PLAY, REC</dd><dt>1 to 4</dt><dd>DIVE, TWIN, SPILL, HOLD: tap, or hold</dd><dt>5 to 8</dt><dd>Send a bird off, or stop your own melody</dd><dt>Backspace</dt><dd>Undo</dd></dl></section>
@@ -38,7 +38,7 @@ WHITE.forEach((k, i) => { key[k] = "SWIM TO " + (i + 1); }); BLACK.forEach((k, i
 let x, poke = () => {}, level = () => {};
 const fm = fm1($("fm"), {
   screen: "The FM-1's screen. Point at the pond, or use the arrow keys, to steer the carpincho.", hint: "Point at the pond to steer",
-  names: { btn: ["WATER", "HARMONY", "OUTPUTS", "YUZU HERE", "VOICE", "CLOCK", "POND", "SELECT TURNS THE PAGES, OCT- UNDOES", "YUZU", "WAKES", "", "A WAKE"], key, knob: ["ACROSS", "NEAR AND FAR", "THE POND"] },
+  names: { btn: ["WATER", "HARMONY", "OUTPUTS", "YUZU HERE", "VOICE", "CLOCK", "POND", "SELECT PICKS THE POND, OCT- UNDOES", "YUZU", "WAKES", "", "A WAKE"], key, knob: ["THE PAGES", "NEAR AND FAR", "ACROSS"] },
   start: () => poke(), button: (b, d) => { poke(); x.btn(b, d); }, key: (k, d) => { poke(); x.key(k, d); }, turn: (i, d) => { poke(); x.enc(i, d); },
   master: (v) => level(v),
 });
@@ -58,7 +58,7 @@ WebAssembly.instantiate(await load(), {}).then(({ exports }) => {
   poke = wake; level = (v) => { vol = v * v * 1.5; if (gain) gain.gain.value = vol; };
   const at = (e) => { const r = cv.getBoundingClientRect(); x.point((e.clientX - r.left) / r.width * 120, (e.clientY - r.top) / r.height * 120); };
   cv.onpointerdown = (e) => { e.preventDefault(); cv.focus({ preventScroll: true }); wake(); cv.setPointerCapture(e.pointerId); at(e); }; cv.onpointermove = (e) => { if (e.buttons) at(e); };
-  const KEYS = { " ": ["btn", 10], Enter: ["btn", 11], ...Object.fromEntries(BLACK.slice(0, 8).map((k, i) => [i + 1, ["key", k]])) }, ARROW = { ArrowLeft: [0, -1], ArrowRight: [0, 1], ArrowUp: [1, 1], ArrowDown: [1, -1] };
+  const KEYS = { " ": ["btn", 10], Enter: ["btn", 11], ...Object.fromEntries(BLACK.slice(0, 8).map((k, i) => [i + 1, ["key", k]])) }, ARROW = { ArrowLeft: [2, -1], ArrowRight: [2, 1], ArrowUp: [1, 1], ArrowDown: [1, -1] };
   addEventListener("keydown", (e) => { if (e.metaKey || e.ctrlKey || e.altKey || !fm.isOn() || (e.target.closest?.("a, button, summary") && (e.key === " " || e.key === "Enter"))) return;
     if (ARROW[e.key]) fm.turn(...ARROW[e.key]); else if (e.key === "Backspace") { x.btn(7, 1); x.btn(12, 1); x.btn(12, 0); x.btn(7, 0); } else if (KEYS[e.key]) { if (!e.repeat) fm.press(...KEYS[e.key], 1); } else return;
     e.preventDefault(); wake(); });
