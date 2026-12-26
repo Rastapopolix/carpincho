@@ -42,7 +42,7 @@ ol { padding-left: 1.6em; max-width: 66ch; margin: 0 0 16px; } li { margin: 6px 
 summary { font-size: 16px; line-height: 1.4; cursor: pointer; }
 footer { border-top: 2px dotted var(--dim); padding: 32px 0 64px; font-size: 13px; }
 .hero { padding: 8px 0 48px; } .hero .pix { width: 100%; aspect-ratio: 240/100; } .hero h1 { font-size: clamp(40px, 11vw, 72px); margin: 0 0 16px; }
-.hero .row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 20px 40px; margin-top: 24px; } .hero p { margin: 0; max-width: 48ch; font-size: 17px; }
+.hero .row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 20px 40px; margin-top: 24px; } .hero p { margin: 0; max-width: 48ch; font-size: 17px; } .hero p + p { margin-top: 12px; }
 .three { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 32px 36px; } .three figure { margin: 0; } .three .pix { width: 100%; aspect-ratio: 1; } .three h3 { font-size: 24px; margin: 14px 0 6px; } .three p { margin: 0; }
 .two { display: flex; flex-wrap: wrap; gap: 32px 48px; align-items: center; } .two > div { flex: 1 1 340px; } .two .pix { width: 100%; max-width: 420px; aspect-ratio: 1; }
 dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 10px 24px; margin: 0 0 20px; } dt { font: 16px/1.5 var(--px); color: var(--ink); } dd { margin: 0; }
