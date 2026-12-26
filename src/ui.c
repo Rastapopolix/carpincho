@@ -19,6 +19,9 @@ static int page, ln, ws, zs, os, vs, keys_at;                  /* the page; POND
 static float home_t, show_t, msg_t, boot_t, idle_t, about_t;
 static uint8_t about_qr;                                /* ABOUT: the manual's code in place of the mark */
 static const char *msg;
+static uint8_t octu_, help_; static float octu_t;         /* OCT+ held (help.c): the card, 0 the page's; how long */
+static uint32_t hk_, hb_;                               /* the keys and buttons pressed while it was: letting them go is nothing either */
+#define H_WAIT 0.4f
 static uint8_t mv_was; static float mv_t[MV_COUNT];
 static const uint8_t WK[16] = {0, 2, 4, 6, 7, 9, 11, 12, 14, 16, 18, 19, 21, 23, 24, 26}, BK[11] = {1, 3, 5, 8, 10, 13, 15, 17, 20, 22, 25};
 
@@ -83,7 +86,7 @@ void ui_boot(void)
     P.ink = INK_BLUE; P.mclk = P.cclk = P.cin = 0;
     for (i = 0; i < 4; i++) { P.o[i].out = O_FM1; P.o[i].och = 0; P.o[i].len = i < 3 ? 6 : 2; P.o[i].vel = i < 3 ? 84 : 96; }
     ui_pond(0);
-    page = PG_POND; ln = ws = zs = os = vs = 0; keys_at = 3; un_n = un_at = un_key = 0; un_t = msg_t = show_t = idle_t = 0;
+    page = PG_POND; octu_ = help_ = 0; hk_ = hb_ = 0; ln = ws = zs = os = vs = 0; keys_at = 3; un_n = un_at = un_key = 0; un_t = msg_t = show_t = idle_t = 0;
     X_ = 7; Y_ = 9; dive_ = 0; tt = 0; rgn = 0; evr = evw; boot_t = 0.001f;
     for (i = 0; i < 9; i++) rg[i].on = 0;
     for (i = 0; i < NYZ; i++) zo[i] = zv[i] = 0;
@@ -91,6 +94,10 @@ void ui_boot(void)
 }
 
 /* ---- the panel ---- */
+static int page_at(void) { return page == PG_POND ? ln : page + 1; }       /* the ten pages SELECT turns: POND, its LINE, WAKE .. SETUP */
+static void page_to(int i) { ln = i == 1; page = i < 2 ? PG_POND : i - 1; }
+#include "help.c"
+static int h_show(void) { return octu_ && (help_ || octu_t >= H_WAIT); }
 static void woke(void) { if (boot_t > 0) ld_salt = stir; idle_t = 0; boot_t = 0; if (page == PG_ABOUT) page = PG_POND; }
 static int shift_c(void) { return lim(keys_at, 0, DEG - 16); }
 static void drop_yuzu(void)                                    /* LFO: the one here comes out of the water, else a new one goes in */
@@ -112,6 +119,8 @@ void ui_key(int k, int down)
     int i;
     if (k < 0 || k > 26) return;
     if (down) woke();
+    if (down && octu_) { help_ = (uint8_t)key_card(k); hk_ |= 1u << k; return; }
+    if (!down && hk_ >> k & 1u) { hk_ &= ~(1u << k); return; }
     for (i = 0; i < 16; i++) if (WK[i] == k) { if (down) run_cmd(C_TO | (uint32_t)(shift_c() + i) << 6 | 63u); return; }
     for (i = 0; i < 11 && BK[i] != k; i++) {}
     if (i < 4) {                                               /* tapped, a move stays on; held, it goes with your finger */
@@ -131,6 +140,13 @@ void ui_btn(int b, int down)
 {
     int i;
     if (b < 0 || b >= B_COUNT) return;
+    if (b == B_OCTU && !save_on) {                             /* the keys' step when it is let go, unless it was held for help */
+        if (down) { woke(); octu_ = 1; help_ = 0; octu_t = 0; }
+        else if (octu_) { if (!h_show()) keys_at = lim(shift_c() + 1, 0, DEG - 16); octu_ = 0; }
+        return;
+    }
+    if (down && octu_) { help_ = (uint8_t)(10 + b); hb_ |= 1u << b; return; }
+    if (!down && hb_ >> b & 1u) { hb_ &= ~(1u << b); return; }
     if (b == B_SAVE) {
         save_on = (uint8_t)down;
         if (down) { woke(); save_used = 0; } else if (!save_used) say("NO SAVING YET");
@@ -221,10 +237,11 @@ void ui_enc(int e, int d)
 {
     int i;
     if (!d) return;
+    if (octu_) { if (e >= 0 && e < K_COUNT) help_ = (uint8_t)(1 + e); return; }
     if (page == PG_ABOUT && e == K_1) { about_qr = d > 0; return; }   /* right: the manual's code; left: the mark */
     woke();
     d = lim(d, -21, 21);
-    if (e == K_SELECT && !save_on) { page = lim(page + d, PG_POND, PG_SETUP); ln = 0; return; }   /* the pages, in order */
+    if (e == K_SELECT && !save_on) { page_to(lim(page_at() + d, 0, H_PAGES - 1)); return; }   /* the pages, in order */
     if (e == K_PRESETS) { run_cmd(C_NUDGE | (uint32_t)(d + 32) << 6 | 32u); return; }
     if (e == K_ALGO) { run_cmd(C_NUDGE | 32u << 6 | (uint32_t)(d + 32)); return; }
     if (e == K_SELECT) {                                       /* SAVE held: another pond */
@@ -285,11 +302,12 @@ static const char *len_name(int n)                             /* 16ths: "2BAR",
     if (n % 16) { nb[1] = '.'; nb[2] = '5'; nb[3] = 0; } else { nb[1] = 'B'; nb[2] = 'A'; nb[3] = 'R'; nb[4] = 0; }
     return nb;
 }
-static void head(const char *t, const char *right)
+static void head(const char *t, const char *right)             /* the name, and which of the ten pages */
 {
     int k;
     fill(0, 0, 120, 9, 0);
-    if (msg_t > 0) inv(msg, 1, 1, 1); else text(t, 1, 1, 1);
+    if (msg_t > 0) inv(msg, 1, 1, 1);
+    else { text(t, 1, 1, 1); k = 6 + tw(t); text(num(page_at() + 1), k, 1, 2); k += page_at() > 8 ? 12 : 6; text("/10", k, 1, 2); }
     if (!right) {
         right = num(P.bpm);
         if (playing) for (k = 0; k < 4; k++) fill(95 + k, 1 + k, 1, 7 - 2 * k, 1); else { fill(95, 2, 2, 5, 2); fill(98, 2, 2, 5, 2); }
@@ -363,31 +381,31 @@ static void out_pic(void)                                      /* the three on i
 static void panel(void)
 {
     static const char *const WN[NWK] = {"WAKE A", "WAKE B", "WAKE C"}, *const ONM[4] = {"BIRD 1", "BIRD 2", "BIRD 3", "YOU"};
-    char nm[8], yz[9] = "YUZU 1/6";
+    char nm[8], yz[7] = "YUZU 1";
     chord_name(nm);
     switch (page) {
     case PG_POND:
         if (show_t > 0 || ln) { pond_view(49, 109, 1); dials(); } else pond_view(9, 109, 1);
-        head(ln ? "LINE" : nm, 0); foot("POND", "WAKE", "YUZU", 0); break;
+        head(ln ? "LINE" : nm, 0); foot(0, ln); break;
     case PG_WAKE:
         pond_view(49, 109, 0); dials();
         if (L.wake != ws + 1 && !L.rec) path(&P.w[ws]);
         fill(0, 106, 120, 3, 0);
         if (L.rec == ws + 1) fill(0, 107, L.n * 120 / WMAX, 1, 1); else if (L.wake == ws + 1 && L.n) fill(0, 107, (L.at + 1) * 120 / L.n, 1, 1);
-        head(L.rec ? "WAKE REC" : WN[ws], 0); foot("POND", "WAKE", "YUZU", 1); break;
+        head(L.rec ? "WAKE REC" : WN[ws], 0); foot(0, 2); break;
     case PG_YUZU:
         pond_view(49, 109, 0); dials(); yz[5] = (char)('1' + zs);
         if (P.z[zs].on) frame(rd(sx(L.zx[zs] < 0 ? P.z[zs].x : L.zx[zs])) - 6, rd(sy(P.z[zs].y)) - 7, 13, 13, (int)(tt * 3.f) & 1 ? 1 : 2);
-        head(yz, 0); foot("POND", "WAKE", "YUZU", 2); break;
-    case PG_HARM: dials(); harm_pic(); head(nm, 0); foot("HARMONY", "VOICE", "WATER", 0); break;
-    case PG_VOICE: pond_view(49, 109, 1); dials(); head(vs ? "YOU" : "THE BIRDS", 0); foot("HARM", "VOICE", "WATER", 1); break;
-    case PG_WATER: pond_view(49, 109, 1); dials(); head(nm, 0); foot("HARM", "VOICE", "WATER", 2); break;
-    case PG_OUT: dials(); out_pic(); head(ONM[os], 0); foot("OUT", "CLOCK", "SETUP", 0); break;
-    case PG_CLOCK: pond_view(49, 109, 1); dials(); head("CLOCK", 0); foot("OUT", "CLOCK", "SETUP", 1); break;
+        head(yz, 0); foot(0, 3); break;
+    case PG_HARM: dials(); harm_pic(); head(nm, 0); foot(1, 0); break;
+    case PG_VOICE: pond_view(49, 109, 1); dials(); head(vs ? "YOU" : "THE BIRDS", 0); foot(1, 1); break;
+    case PG_WATER: pond_view(49, 109, 1); dials(); head(nm, 0); foot(1, 2); break;
+    case PG_OUT: dials(); out_pic(); head(ONM[os], 0); foot(2, 0); break;
+    case PG_CLOCK: pond_view(49, 109, 1); dials(); head("CLOCK", 0); foot(2, 1); break;
     case PG_SETUP:
         pond_view(49, 109, 0); dials();
         text(INKN[P.ink % NINK], 66, 25, 2); inv(crow_here ? "CROW HERE" : host_on ? "NO CROW" : "HOST IS OFF", 3, 100, 2);
-        head("SETUP", 0); foot("OUT", "CLOCK", "SETUP", 2); break;
+        head("SETUP", 0); foot(2, 2); break;
     default:
         if (about_qr) { qr_view(); break; }
         mark();
@@ -445,6 +463,7 @@ static void move(void)                                         /* a thirtieth of
     if (show_t > 0) show_t -= dt;
     if (msg_t > 0) msg_t -= dt;
     if (un_t > 0) un_t -= dt;
+    if (octu_ && octu_t < 9.f) octu_t += dt;
     if (evw - evr > 32u) evr = evw - 32u;
 }
 static void heard(void)                                        /* what sounded since the last picture: rings, and a bird hops */
@@ -499,6 +518,7 @@ void ui_draw(void)
     idle_t = page == PG_POND && !playing && !L.wake ? idle_t + 1.f / 30.f : 0;
     if (ui_view == UV_PANEL) {
         if (boot_t > 0) { boot_t += 1.f / 30.f; if (!boot_view(boot_t)) boot_t = 0; }
+        else if (h_show()) help_view();
         else if (idle_t > 60.f) still_view(idle_t - 60.f);
         else panel();
     }

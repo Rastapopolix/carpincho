@@ -44,7 +44,11 @@ int main(void)
     key(1, 1); audio(500); ok("the first black key held: under", cp_mv[0]); for (i = 0; i < 12; i++) app_frame(fm1_ms += 34); key(1, 0); ok("  let go: up again", !cp_mv[0]);
     fm1_in.notes_pressed |= 2u; app_frame(fm1_ms += 40); ok("  a tap shorter than a frame is still a tap", cp_mv[0]); fm1_in.notes_pressed |= 2u; app_frame(fm1_ms += 40); ok("  and the next one ends it", !cp_mv[0]);
     btn(3); enc(2, 2); ok("SEL, KNOB 1: ROOT", cp_P.root == 4); hold(9); btn(0); let(9); ok("SAVE held, OCT-: undone", cp_P.root == 2);
-    btn(8); enc(0, 1); ok("SELECT: WAKE, SEQ lit", cp_led_btn[9] == 2 && cp_led_btn[6] == 1); i = cp_P.home; hold(9); enc(0, 1); let(9); ok("SAVE held, SELECT: another pond, still WAKE", cp_P.home == (i + 1) % 5 && cp_led_btn[9] == 2); hold(9); enc(0, -1); let(9);
+    btn(8); enc(0, 2); ok("SELECT: past LINE to WAKE, SEQ lit", cp_led_btn[9] == 2 && cp_led_btn[6] == 1); i = cp_P.home; hold(9); enc(0, 1); let(9); ok("SAVE held, SELECT: another pond, still WAKE", cp_P.home == (i + 1) % 5 && cp_led_btn[9] == 2); hold(9); enc(0, -1); let(9);
+    { static char w[9][20]; int p, id, n = 0, wrong = 0, back = cp_page_at();   /* help: every card fits its nine lines */
+      for (p = 0; p < 10; p++) for (cp_page_to(p), id = 0; id < 37; id++) { if ((id > 7 && id < 10) || (id > 23 && id < 30)) continue; cp_card_t c = cp_card(id); n++; if (cp_h_wrap(c.says, w) < 1 || !*c.name || strlen(c.name) > 15) { wrong++; printf("     too long: %s on page %d\n", c.name, p + 1); } }
+      cp_page_to(back); printf("     %d help cards\n", n); ok("every help card fits", !wrong);
+      hold(1); for (n = 0; n < 14; n++) app_frame(fm1_ms += 34); ok("OCT+ held: help, OCT+'s step not taken", cp_h_show() && !cp_help_ && cp_keys_at == 3); enc(2, 1); ok("  KNOB 1: its card", cp_help_ == 4); let(1); ok("  let go: back", !cp_h_show() && cp_keys_at == 3); btn(1); ok("  tapped: a step", cp_keys_at == 4); btn(0); }
     hold(9); btn(8); let(9); ok("SAVE held, HOME: ABOUT", cp_led_btn[6] == 1);
     i = cp_P.how; enc(2, 1); ok("  KNOB 1 right: the manual's code", cp_about_qr == 1 && cp_page == cp_PG_ABOUT); enc(2, -1); ok("  left: the mark", !cp_about_qr && cp_P.how == i);
     btn(12); audio(50); ok("PLAY again: stopped", !cp_playing);
