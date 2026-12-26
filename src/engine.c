@@ -17,7 +17,7 @@ const uint8_t SCALE[NSCALE][8] = {                             /* [0]: how many;
     {5, 0, 2, 3, 7, 8}, {7, 0, 1, 3, 5, 7, 8, 10}, {7, 0, 2, 4, 6, 7, 9, 11}, {6, 0, 2, 4, 6, 8, 10}};
 static const uint8_t STACK[NSTACK][3] = {{0, 2, 4}, {0, 3, 6}, {0, 4, 8}, {0, 4, 9}, {0, 1, 4}};
 static uint32_t s16, seed;
-static int px_, py_, hx_, spill_, was_hold, line_;
+static int px_, py_, hx_, spill_, was_hold, turn_at_;
 static float ox_, oy_;                                         /* how far your hand has moved a wake */
 static uint32_t wat, wround; static uint8_t inside[NYZ], led[3];
 
@@ -101,10 +101,10 @@ static void line_hit(uint32_t k, note_fn out)
     switch (o) {
     case OR_DOWN: i = n - 1 - (int)(k % (uint32_t)n); break;
     case OR_UD: i = (int)(k % (uint32_t)(2 * n - 2)); if (i >= n) i = 2 * n - 2 - i; break;
-    case OR_RAND: i = (int)rnd_((uint32_t)n - 1u); if (i >= line_) i++; if (i >= n) i = 0; break;   /* never the same place twice running */
+    case OR_RAND: i = (int)rnd_((uint32_t)n - 1u); if (i >= turn_at_) i++; if (i >= n) i = 0; break;   /* never the same place twice running */
     default: i = (int)(k % (uint32_t)n);
     }
-    line_ = i; j = at[i];
+    turn_at_ = i; j = at[i];
     hit_up(j & 3, (j & 3) < 3 ? 80 : 100, (j >> 2) * 12, out);
 #undef PITCH_
 }
@@ -112,7 +112,7 @@ void eng_boot(void)
 {
     int i;
     L.x = L.tx = 7; L.y = L.ty = 9; L.key = L.wake = L.rec = 0; L.at = L.n = 0;
-    s16 = wat = wround = 0; seed = 0xCA2B1u; px_ = 7; py_ = 9; spill_ = was_hold = line_ = 0; ox_ = oy_ = 0; evw = 0;
+    s16 = wat = wround = 0; seed = 0xCA2B1u; px_ = 7; py_ = 9; spill_ = was_hold = turn_at_ = 0; ox_ = oy_ = 0; evw = 0;
     led[0] = 57; led[1] = 60; led[2] = 64;
     for (i = 0; i < MV_COUNT; i++) mv[i] = 0;
     for (i = 0; i < NYZ; i++) { inside[i] = 0; L.zx[i] = -1; }

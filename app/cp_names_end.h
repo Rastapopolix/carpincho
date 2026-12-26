@@ -419,6 +419,7 @@
 #undef top_
 #undef tt
 #undef turn
+#undef turn_at_
 #undef turn_sin
 #undef tw
 #undef twin
