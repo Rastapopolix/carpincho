@@ -1,4 +1,5 @@
 /* Made by tools/names.py: Carpincho's own names, so that none meets the platform's in the one unit */
+#define ABOUT_QR cp_ABOUT_QR
 #define BK cp_BK
 #define B_ARP cp_B_ARP
 #define B_COUNT cp_B_COUNT
@@ -132,6 +133,7 @@
 #define WK cp_WK
 #define X_ cp_X_
 #define Y_ cp_Y_
+#define about_qr cp_about_qr
 #define about_t cp_about_t
 #define abs_ cp_abs_
 #define acc cp_acc
@@ -327,6 +329,7 @@
 #define px cp_px
 #define px_ cp_px_
 #define py_ cp_py_
+#define qr_view cp_qr_view
 #define rate cp_rate
 #define rb cp_rb
 #define rd cp_rd

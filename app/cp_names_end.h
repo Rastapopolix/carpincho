@@ -1,4 +1,5 @@
 /* Made by tools/names.py */
+#undef ABOUT_QR
 #undef BK
 #undef B_ARP
 #undef B_COUNT
@@ -150,6 +151,7 @@
 #undef WMAX
 #undef X_
 #undef Y_
+#undef about_qr
 #undef about_t
 #undef abs_
 #undef acc
@@ -345,6 +347,7 @@
 #undef px
 #undef px_
 #undef py_
+#undef qr_view
 #undef rate
 #undef rb
 #undef rd
