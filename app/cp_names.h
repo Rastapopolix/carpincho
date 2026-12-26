@@ -83,6 +83,12 @@
 #define NTIME cp_NTIME
 #define OHI cp_OHI
 #define OLO cp_OLO
+#define OR_BIRDS cp_OR_BIRDS
+#define OR_COUNT cp_OR_COUNT
+#define OR_DOWN cp_OR_DOWN
+#define OR_RAND cp_OR_RAND
+#define OR_UD cp_OR_UD
+#define OR_UP cp_OR_UP
 #define O_COUNT cp_O_COUNT
 #define O_CROW cp_O_CROW
 #define O_FM1 cp_O_FM1
@@ -213,6 +219,7 @@
 #define heard cp_heard
 #define held cp_held
 #define hit cp_hit
+#define hit_up cp_hit_up
 #define hold cp_hold
 #define home_t cp_home_t
 #define hop_ cp_hop_
@@ -276,8 +283,10 @@
 #define lim cp_lim
 #define lim_ cp_lim_
 #define line_ cp_line_
+#define line_hit cp_line_hit
 #define list cp_list
 #define live_t cp_live_t
+#define ln cp_ln
 #define ln_ cp_ln_
 #define lnn cp_lnn
 #define lo_ cp_lo_

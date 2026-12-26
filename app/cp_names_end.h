@@ -95,6 +95,12 @@
 #undef NYZ
 #undef OHI
 #undef OLO
+#undef OR_BIRDS
+#undef OR_COUNT
+#undef OR_DOWN
+#undef OR_RAND
+#undef OR_UD
+#undef OR_UP
 #undef O_COUNT
 #undef O_CROW
 #undef O_FM1
@@ -112,6 +118,7 @@
 #undef PG_WAKE
 #undef PG_WATER
 #undef PG_YUZU
+#undef PITCH_
 #undef PONDN
 #undef RATE16
 #undef RGB565
@@ -231,6 +238,7 @@
 #undef heard
 #undef held
 #undef hit
+#undef hit_up
 #undef hold
 #undef home_t
 #undef hop_
@@ -294,8 +302,10 @@
 #undef lim
 #undef lim_
 #undef line_
+#undef line_hit
 #undef list
 #undef live_t
+#undef ln
 #undef ln_
 #undef lnn
 #undef lo_
