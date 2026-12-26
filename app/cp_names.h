@@ -30,6 +30,11 @@
 #define C_REC cp_C_REC
 #define C_TO cp_C_TO
 #define C_WAKE cp_C_WAKE
+#define HBT cp_HBT
+#define HKN cp_HKN
+#define HLF cp_HLF
+#define HMV cp_HMV
+#define HPG cp_HPG
 #define H_CHORD cp_H_CHORD
 #define H_COUNT cp_H_COUNT
 #define H_LINE cp_H_LINE
@@ -147,6 +152,7 @@
 #define act_ms cp_act_ms
 #define act_v cp_act_v
 #define add cp_add
+#define arrow cp_arrow
 #define at_ cp_at_
 #define beast cp_beast
 #define beast_q cp_beast_q
@@ -154,6 +160,8 @@
 #define boot_view cp_boot_view
 #define bot_ cp_bot_
 #define cam_ cp_cam_
+#define card cp_card
+#define card_t cp_card_t
 #define change cp_change
 #define chord_name cp_chord_name
 #define clip cp_clip
@@ -208,9 +216,12 @@
 #define frame cp_frame
 #define fsin cp_fsin
 #define glyph cp_glyph
+#define h_show cp_h_show
+#define h_wrap cp_h_wrap
 #define harm_pic cp_harm_pic
 #define has cp_has
 #define hash cp_hash
+#define hb_ cp_hb_
 #define hdf_ cp_hdf_
 #define hdx_ cp_hdx_
 #define hdy_ cp_hdy_
@@ -218,8 +229,11 @@
 #define head_yuzu cp_head_yuzu
 #define heard cp_heard
 #define held cp_held
+#define help_ cp_help_
+#define help_view cp_help_view
 #define hit cp_hit
 #define hit_up cp_hit_up
+#define hk_ cp_hk_
 #define hold cp_hold
 #define home_t cp_home_t
 #define hop_ cp_hop_
@@ -238,6 +252,7 @@
 #define inside cp_inside
 #define inv cp_inv
 #define jf_at cp_jf_at
+#define key_card cp_key_card
 #define keys_at cp_keys_at
 #define knob cp_knob
 #define knob_t cp_knob_t
@@ -311,6 +326,8 @@
 #define notename cp_notename
 #define notes_n cp_notes_n
 #define num cp_num
+#define octu_ cp_octu_
+#define octu_t cp_octu_t
 #define off_ cp_off_
 #define os cp_os
 #define out_boot cp_out_boot
@@ -324,6 +341,8 @@
 #define ox_ cp_ox_
 #define oy_ cp_oy_
 #define page cp_page
+#define page_at cp_page_at
+#define page_to cp_page_to
 #define panel cp_panel
 #define par cp_par
 #define path cp_path

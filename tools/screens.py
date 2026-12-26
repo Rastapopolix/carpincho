@@ -22,7 +22,7 @@ int main(int argc, char **argv)
     syn_boot(44100, mem, sizeof mem); run_boot(44100); eng_boot(); out_boot(); crow_here = 1; ui_boot(); (void)argv; day = argc > 1; if (day) P.ink = 7;
     { int i; for (i = 0; i < 8; i++) ui_draw(); shot("boot-1"); for (i = 0; i < 32; i++) ui_draw(); shot("boot-2"); for (i = 0; i < 15; i++) ui_draw(); shot("boot-3"); for (i = 0; i < 38; i++) ui_draw(); shot("screen-boot"); }
     press(B_HOME); press(B_PLAY); at(9, 12); go(2300); at(12, 9); go(700); shot("screen-pond");
-    ui_enc(K_2, -1); go(300); shot("screen-dials"); ui_enc(K_2, 1); go(3000);
+    ui_enc(K_2, -1); go(300); shot("screen-dials"); ui_enc(K_2, 1); ui_btn(B_OCTU, 1); go(600); shot("screen-help"); ui_enc(K_4, 1); shot("help-knob"); ui_btn(B_OCTU, 0); go(2400);
     press(B_SEL); go(1500); shot("screen-harmony");
     press(B_SEQ); ui_key(20, 1); go(3300); shot("screen-wake"); ui_key(20, 1); go(300);
     press(B_ARP); go(600); shot("screen-yuzu"); press(B_ARP); go(400); shot("yuzu-2");

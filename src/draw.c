@@ -102,14 +102,16 @@ static void list(int i, const char *l, const char *v)
     if (hot) fill(x, 21, w, 15, 7); else frame(x, 21, w, 15, 1);
     text(v, x + ((w - tw(v)) >> 1), 25, hot ? 0 : 1);
 }
-/* the foot: the page and the two beside it; SELECT turns them */
-static void foot(const char *a, const char *b, const char *c, int on)
+/* the foot: the page and those beside it, an arrow where SELECT finds more */
+static void arrow(int x, int right) { int i; for (i = 0; i < 3; i++) fill(x + (right ? i : 2 - i), 113 + i, 1, 5 - 2 * i, 1); }
+static void foot(int set, int on)
 {
-    const char *t[3];
-    int i, x = 2;
-    t[0] = a; t[1] = b; t[2] = c;
+    static const char *const T[3][4] = {{"POND", "LINE", "WAKE", "YUZU"}, {"HARM", "VOICE", "WATER", 0}, {"OUT", "CLOCK", "SETUP", 0}};
+    int i, x = set ? 7 : 2;
     fill(0, 109, 120, 11, 0); fill(0, 109, 120, 1, 1);
-    for (i = 0; i < 3; i++) if (t[i]) { if (i == on) inv(t[i], x, 112, 1); else text(t[i], x, 112, 2); x += tw(t[i]) + 5; }
+    if (set) arrow(1, 0);
+    if (set < 2) arrow(116, 1);
+    for (i = 0; i < 4 && T[set][i]; i++) { if (i == on) inv(T[set][i], x, 112, 1); else text(T[set][i], x, 112, 2); x += tw(T[set][i]) + 5; }
 }
 
 /* ---- the far shore ---- */

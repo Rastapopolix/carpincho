@@ -34,12 +34,21 @@
 #undef DEG
 #undef ECHO_LEN
 #undef FB_N
+#undef HBT
 #undef HGT
+#undef HKN
+#undef HLF
+#undef HMV
+#undef HPG
 #undef H_CHORD
 #undef H_COUNT
 #undef H_LINE
+#undef H_LINES
+#undef H_PAGES
 #undef H_ROAM
 #undef H_SPILL
+#undef H_WAIT
+#undef H_WIDE
 #undef II_MAX
 #undef INKN
 #undef INK_BLUE
@@ -83,6 +92,7 @@
 #undef NINK
 #undef NN
 #undef NOFF
+#undef NO_KNOB
 #undef NPOND
 #undef NRATE
 #undef NRATIO
@@ -166,6 +176,7 @@
 #undef act_ms
 #undef act_v
 #undef add
+#undef arrow
 #undef at_
 #undef beast
 #undef beast_q
@@ -173,6 +184,8 @@
 #undef boot_view
 #undef bot_
 #undef cam_
+#undef card
+#undef card_t
 #undef change
 #undef chord_name
 #undef clip
@@ -227,9 +240,12 @@
 #undef frame
 #undef fsin
 #undef glyph
+#undef h_show
+#undef h_wrap
 #undef harm_pic
 #undef has
 #undef hash
+#undef hb_
 #undef hdf_
 #undef hdx_
 #undef hdy_
@@ -237,8 +253,11 @@
 #undef head_yuzu
 #undef heard
 #undef held
+#undef help_
+#undef help_view
 #undef hit
 #undef hit_up
+#undef hk_
 #undef hold
 #undef home_t
 #undef hop_
@@ -257,6 +276,7 @@
 #undef inside
 #undef inv
 #undef jf_at
+#undef key_card
 #undef keys_at
 #undef knob
 #undef knob_t
@@ -330,6 +350,8 @@
 #undef notename
 #undef notes_n
 #undef num
+#undef octu_
+#undef octu_t
 #undef off_
 #undef os
 #undef out_boot
@@ -343,6 +365,8 @@
 #undef ox_
 #undef oy_
 #undef page
+#undef page_at
+#undef page_to
 #undef panel
 #undef par
 #undef path

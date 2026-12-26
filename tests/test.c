@@ -88,8 +88,14 @@ int main(void)
     ui_enc(K_PRESETS, 3); run_block(32); ok("PRESETS swims across", L.tx == 10); ui_enc(K_ALGO, -2); run_block(32); ok("ALGORITHM near and far", L.ty == 7);
     press(B_SEL); ui_enc(K_1, 2); ui_enc(K_1, 2); ok("SEL, KNOB 1: ROOT", P.root == 4); ui_btn(B_SAVE, 1); ui_btn(B_OCTD, 1); ui_btn(B_OCTD, 0); ui_btn(B_SAVE, 0); ok("SAVE and OCT-: one undo for one turn of a knob", P.root == 0);
 #define ON(b) (ui_draw(), led_btn[b] == 2)                      /* its page is up */
-    { int x = L.tx, h = P.home; press(B_HOME); ui_enc(K_SELECT, 1); run_block(32); ok("SELECT: the next page, the animal stays", ON(B_SEQ) && L.tx == x && P.home == h); ui_enc(K_SELECT, 1); ok("  then YUZU", ON(B_ARP));
-      ui_enc(K_SELECT, 20); ok("  it stops at the last, SETUP", ON(B_GLO)); ui_enc(K_PRESETS, 1); run_block(32); ok("  PRESETS steers there too", ON(B_GLO) && L.tx == x + 1); ui_enc(K_SELECT, -21); ok("  and at the first, POND", ON(B_HOME)); }
+    { int x = L.tx, h = P.home; press(B_HOME); ui_enc(K_SELECT, 1); k = P.octs; ui_enc(K_2, 1); ok("SELECT: LINE, on HOME", ON(B_HOME) && P.octs == k + 1); ui_enc(K_2, -1); ui_enc(K_SELECT, 1); run_block(32); ok("  the next page, the animal stays", ON(B_SEQ) && L.tx == x && P.home == h); ui_enc(K_SELECT, 1); ok("  then YUZU", ON(B_ARP));
+      ui_enc(K_SELECT, 21); ok("  it stops at the last, SETUP", ON(B_GLO)); ui_enc(K_PRESETS, 1); run_block(32); ok("  PRESETS steers there too", ON(B_GLO) && L.tx == x + 1); ui_enc(K_SELECT, -21); ok("  and at the first, POND", ON(B_HOME)); }
+    { pond_t was; int x, j, up, ty; press(B_HOME); press(B_SEL); run_block(32); was = P; x = L.tx; ty = L.ty; up = playing;   /* help: OCT+ held: what is touched does nothing */
+      ui_btn(B_OCTU, 1); for (j = 0; j < 20; j++) ui_draw(); for (j = 0; j < 7; j++) ui_enc(j, 3); for (j = 0; j < B_COUNT; j++) if (j != B_OCTU) press(j); for (j = 0; j < 27; j++) { ui_key(j, 1); ui_key(j, 0); }
+      ui_key(1, 1); ui_btn(B_REC, 1); ui_btn(B_OCTU, 0); ui_key(1, 0); ui_btn(B_REC, 0); run_block(32);
+      ok("OCT+ held: nothing touched does anything", !memcmp(&was, &P, sizeof P) && L.tx == x && L.ty == ty && playing == up && !L.rec && !mv[MV_DIVE] && ON(B_SEL));
+      ui_key(0, 1); run_block(32); j = L.tx; press(B_OCTU); ui_key(0, 1); run_block(32); ok("  tapped: the keys a step along", L.tx == j + 1); press(B_OCTD); ui_key(0, 1); run_block(32); ok("  OCT-: back", L.tx == j);
+      ui_btn(B_SAVE, 1); ui_enc(K_SELECT, 1); ui_btn(B_SAVE, 0); ui_btn(B_SAVE, 1); press(B_OCTD); ui_btn(B_SAVE, 0); ok("  and SAVE is whole after it", P.home == was.home); ui_enc(K_PRESETS, x - L.tx); ui_enc(K_ALGO, ty - L.ty); run_block(32); }
     press(B_SEL); press(B_HOME); n = P.how; ui_enc(K_1, 1); ok("HOME: KNOB 1 is PLAY", P.how == (n + 1) % H_COUNT); ui_enc(K_1, -1);
     press(B_HOME); ui_enc(K_1, 1); ui_enc(K_2, 5); ok("HOME again: LINE's ORDR and OCTS, PLAY as it was", P.order == OR_UP && P.octs == 2 && P.how == n && ON(B_HOME)); k = P.dive; ui_enc(K_4, 3); ok("  KNOB 4 does nothing there", P.dive == k);
     press(B_HOME); ui_enc(K_4, 1); ok("  HOME a third time: the pond's own", P.dive == k + 4); ui_enc(K_4, -1); press(B_HOME); ui_btn(B_SAVE, 1); press(B_HOME); ui_btn(B_SAVE, 0); press(B_HOME); ui_enc(K_4, 1); ok("  back from ABOUT: the pond's own", P.dive == k + 4); ui_enc(K_4, -1); P.order = OR_BIRDS; P.octs = 1;
