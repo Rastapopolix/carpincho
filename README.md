@@ -1,6 +1,9 @@
 # Carpincho, v0.1-dev
 
 An instrument you steer, for the M-VAVE FM-1. One animal, one pond: across is the chord, near and far is the melody.
+
+Part of **[the Tessera family](https://rastapopolix.github.io/)**, free instruments for the M-VAVE FM-1. Not sure which one? [Pick by what you want to do](https://rastapopolix.github.io/#pick).
+
 GPL-3.0-only. On Tessera's platform (Theo Dainis), itself from Melodee (keremimo) and Felucca (Leo Kuroshita, Hügelton
 Instruments).
 
