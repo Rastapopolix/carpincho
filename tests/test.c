@@ -17,6 +17,8 @@ static void fresh(void) { eng_boot(); out_boot(); ui_boot(); ui_pond(4); memset(
 static void settle(void) { int i; for (i = 0; i < 3000; i++) eng_run(.001f, 1, out); }
 static void press(int b) { ui_btn(b, 1); ui_btn(b, 0); }
 static int in_scale(int m) { int i, r = (m - 36 - P.root - L.key + 120) % 12; const uint8_t *s = SCALE[P.scale]; for (i = 0; i < s[0]; i++) if (s[1 + i] == r) return 1; return 0; }
+extern uint8_t row_at(void);
+#define row_ row_at()
 int main(void)
 {
     int i, k, n; char nm[8]; static float a[512], b[512];
@@ -89,7 +91,7 @@ int main(void)
     press(B_SEL); ui_enc(K_1, 2); ui_enc(K_1, 2); ok("SEL, KNOB 1: ROOT", P.root == 4); ui_btn(B_SAVE, 1); ui_btn(B_OCTD, 1); ui_btn(B_OCTD, 0); ui_btn(B_SAVE, 0); ok("SAVE and OCT-: one undo for one turn of a knob", P.root == 0);
 #define ON(b) (ui_draw(), led_btn[b] == 2)                      /* its page is up */
     { int x = L.tx, h = P.home; press(B_HOME); ui_enc(K_SELECT, 1); k = P.octs; ui_enc(K_2, 1); ok("SELECT: LINE, on HOME", ON(B_HOME) && P.octs == k + 1); ui_enc(K_2, -1); ui_enc(K_SELECT, 1); run_block(32); ok("  the next page, the animal stays", ON(B_SEQ) && L.tx == x && P.home == h); ui_enc(K_SELECT, 1); ok("  then YUZU", ON(B_ARP));
-      ui_enc(K_SELECT, 21); ok("  it stops at the last, SETUP", ON(B_GLO)); ui_enc(K_PRESETS, 1); run_block(32); ok("  PRESETS steers there too", ON(B_GLO) && L.tx == x + 1); ui_enc(K_SELECT, -21); ok("  and at the first, POND", ON(B_HOME)); }
+      ui_enc(K_SELECT, 21); ok("  it stops at the last, CLOCK", ON(B_GLO)); ui_enc(K_PRESETS, 1); run_block(32); ok("  PRESETS steers there too", ON(B_GLO) && L.tx == x + 1); ui_enc(K_SELECT, -21); ok("  and at the first, POND", ON(B_HOME)); }
     { pond_t was; int x, j, up, ty; press(B_HOME); press(B_SEL); run_block(32); was = P; x = L.tx; ty = L.ty; up = playing;   /* help: OCT+ held: what is touched does nothing */
       ui_btn(B_OCTU, 1); for (j = 0; j < 20; j++) ui_draw(); for (j = 0; j < 7; j++) ui_enc(j, 3); for (j = 0; j < B_COUNT; j++) if (j != B_OCTU) press(j); for (j = 0; j < 27; j++) { ui_key(j, 1); ui_key(j, 0); }
       ui_key(1, 1); ui_btn(B_REC, 1); ui_btn(B_OCTU, 0); ui_key(1, 0); ui_btn(B_REC, 0); run_block(32);
@@ -100,18 +102,29 @@ int main(void)
     press(B_HOME); ui_enc(K_1, 1); ui_enc(K_2, 5); ok("HOME again: LINE's ORDR and OCTS, PLAY as it was", P.order == OR_UP && P.octs == 2 && P.how == n && ON(B_HOME)); k = P.dive; ui_enc(K_4, 3); ok("  KNOB 4 does nothing there", P.dive == k);
     press(B_HOME); ui_enc(K_4, 1); ok("  HOME a third time: the pond's own", P.dive == k + 4); ui_enc(K_4, -1); press(B_HOME); ui_btn(B_SAVE, 1); press(B_HOME); ui_btn(B_SAVE, 0); press(B_HOME); ui_enc(K_4, 1); ok("  back from ABOUT: the pond's own", P.dive == k + 4); ui_enc(K_4, -1); P.order = OR_BIRDS; P.octs = 1;
     press(B_LFO); ok("LFO drops a yuzu where it swims", P.z[0].on && P.z[0].y == 9); run_cmd(C_TO | 7 << 6 | 9); ms(3000); press(B_LFO); ok("  and takes it out again", !P.z[0].on);
-    P.ink = 6; P.o[1].out = O_WS; ui_btn(B_SAVE, 1); ui_enc(K_SELECT, 1); ui_btn(B_SAVE, 0); ok("SAVE held, SELECT: another pond, the ink and the outputs as they were", P.home == 0 && P.ink == 6 && P.o[1].out == O_WS && ON(B_HOME));
+    P.ink = 9; P.o[1].out = O_WS; ui_btn(B_SAVE, 1); ui_enc(K_SELECT, 1); ui_btn(B_SAVE, 0); ok("SAVE held, SELECT: another pond, the ink and the outputs as they were", P.home == 0 && P.ink == 9 && P.o[1].out == O_WS && ON(B_HOME));
     /* the colours: Tessera's inks, or a shade of one over its ground */
     { static const uint32_t T[] = {0xFFD020, 0xF0F0F0, 0x60FF80, 0x88C0FF, 0xFF7064, 0xFF9028, 0xFFB0D8, 0xFF58B0, 0xC096FF, 0x40E0D0, 0x00E6FF, 0xFF5AE6, 0xB4FF00, 0xFF8C00,
-          0x222222, 0x643C08, 0x105422, 0x1E328C, 0x8C102E, 0x642882, 0x005054}; int odd = 0, j, q, pc, was = P.ink;
-      for (P.ink = 0; P.ink < 8; P.ink++) { uint32_t g = ui_rgb(0); if (g != 0 && g != 0xECE8DC) odd++;
+          0x222222, 0x643C08, 0x105422, 0x1E328C, 0x8C102E, 0x642882, 0x005054, 0x000000}; int odd = 0, j, q, pc, was = P.ink;
+      for (P.day = 0; P.day < 2; P.day++) for (P.ink = 0; P.ink < 13; P.ink++) { uint32_t g = ui_rgb(0); if (g != (P.day ? 0xECE8DC : 0)) odd++;
           for (i = 1; i < 8; i++) { int hit = 0; for (j = 0; j < (int)(sizeof T / sizeof *T); j++) for (pc = i == 2 || i == 3 ? 30 : 100; pc <= 100; pc++) { int m = 0;
               for (q = 0; q < 24; q += 8) { int d = (int)(ui_rgb(i) >> q & 255) - (int)((T[j] >> q & 255) * pc + (g >> q & 255) * (100 - pc) + 50) / 100; m |= d > 1 || d < -1; } hit |= !m; } if (!hit) { odd++; printf("  ink %d, %d: %06X\n", P.ink, i, ui_rgb(i)); } } }
-      P.ink = was; ok("every colour is one of Tessera's, or its shade", !odd); }
+      P.day = 0; P.ink = was; ok("every colour is one of Tessera's, or its shade", !odd); }
+    /* the settings, HOME held */
+#define HOLD(b) do { ui_btn(b, 1); for (i = 0; i < 14; i++) ui_draw(); ui_btn(b, 0); } while (0)
+#define SETS() (ui_draw(), fb[120 * (12 + 10 * row_)] == 7 && fb[120 * (12 + 10 * row_) + 1] == 7)
+    { pond_t was; int x, ty; press(B_SEL); was = P; HOLD(B_HOME); ok("HOME held, on any page: the settings", SETS() && ON(B_HOME) && !ON(B_SEL)); x = L.tx; ty = L.ty; ui_enc(K_ALGO, 3); ui_enc(K_3, 3); ui_enc(K_4, 3); run_block(32); ok("  the other knobs do nothing there", !memcmp(&was, &P, sizeof P) && L.tx == x && L.ty == ty);
+      press(B_OCTD); ok("  OCT-: back to the page", ON(B_SEL) && !SETS()); HOLD(B_HOME); HOLD(B_HOME); ok("  held again: back too", ON(B_SEL)); HOLD(B_HOME); press(B_HOME); ok("  tapped: the pond", ON(B_HOME) && !SETS()); HOLD(B_HOME); press(B_EDIT); ok("  a page's button: its page", ON(B_EDIT) && !SETS());
+      HOLD(B_HOME); P.ink = 0; for (i = 0; i < 13; i++) ui_enc(K_2, 1); ok("  COLOR: thirteen, and round", P.ink == 0); ui_enc(K_1, 1); ui_enc(K_2, 1); ok("  day", P.day && ui_rgb(0) == 0xECE8DC); ui_enc(K_1, -1); for (n = 0; !n || P.ink; n++) ui_enc(K_2, 1); ok("  by day, the ten that differ", n == 10); ui_enc(K_1, 1); press(B_OCTU); ok("  OCT+: the next value, night", !P.day);
+      ui_enc(K_SELECT, 1); ui_enc(K_2, 1); ok("  USB HOST is asked for", host_wants == 1); ui_enc(K_2, -1); ui_enc(K_PRESETS, 1); ui_enc(K_2, 1); ui_enc(K_1, 1); ui_enc(K_2, 1); ui_enc(K_1, 1); ui_enc(K_2, 1); ok("  the clocks", !host_wants && P.mclk == 1 && P.cclk == 1 && P.cin == 1); ui_btn(B_SAVE, 1); press(B_OCTD); ui_btn(B_SAVE, 0); ok("  undo in there: a row's turn is a step", !P.cin && P.cclk == 1);
+      ui_enc(K_1, 9); press(B_OCTU); for (i = 0; i < 90; i++) ui_draw(); ok("  ABOUT", !SETS() && !ON(B_HOME)); press(B_OCTD); ok("    OCT-: back in the list", SETS()); press(B_HOME); P.mclk = P.cclk = P.cin = 0;
+      ui_btn(B_SAVE, 1); press(B_GLO); ui_btn(B_SAVE, 0); ok("SAVE + GLO: day", P.day); ui_btn(B_SAVE, 1); press(B_GLO); press(B_OCTU); ui_btn(B_SAVE, 0); ok("  SAVE + OCT+: the next colour", !P.day && P.ink == 1); P.ink = 0; }
+    /* the scales: Tessera's twenty-three, once round the knob */
+    { uint32_t seen_ = 0; press(B_SEL); for (i = 0; i < NSCALE; i++) { seen_ |= 1u << P.scale; ui_enc(K_2, 1); } ok("SEL, KNOB 2: twenty-three scales, each once", seen_ == (1u << NSCALE) - 1u); press(B_HOME); }
     /* anything at all */
     fuzz = 1; srand(1); { float pk = 0; int nan = 0, off = 0; crow_here = 1;
       for (i = 0; i < 400000; i++) {
-        int r = rand() % 20; if (r < 8) ui_key(rand() % 28 - 1, rand() & 1); else if (r < 13) ui_btn(rand() % 15, rand() & 1); else ui_enc(rand() % 8, rand() % 61 - 30);
+        int r = rand() % 20; if (i % 97 == 0) { ui_btn(B_HOME, 1); for (k = 0; k < 13; k++) ui_draw(); } if (r < 8) ui_key(rand() % 28 - 1, rand() & 1); else if (r < 13) ui_btn(rand() % 15, rand() & 1); else ui_enc(rand() % 8, rand() % 61 - 30);
         if (i % 7 == 0) crow_here = rand() % 9 > 0;
         if (i % 50 == 0) run_pulse_in(i);
         if (i % 3 == 0) run_block(32 * (1 + rand() % 200));

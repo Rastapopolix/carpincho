@@ -12,7 +12,7 @@ for (let v = 0; v < 8; v++) { x.view(v); x.prog(0.5, v & 1); x.draw(); assert(su
   const lit = (p) => { to(p); const mx = 8 + Math.floor(p * 103), my = Math.floor(42 - 35 * Math.sin(Math.PI * p)); let l = 0, r = 0; for (let i = 2; i <= 4; i++) for (let j = -1; j <= 1; j++) { l += at(mx - i, my + j) === 1; r += at(mx + i, my + j) === 1; } return [l, r]; };
   x.view(3); x.ink(0); const [a, b, c] = [0.2, 0.5, 0.8].map(lit);
   assert(a[0] > a[1] + 2 && b[0] > 7 && b[1] > 7 && c[1] > c[0] + 2, "the moon's phases " + [a, b, c]);
-  x.ink(7); to(0.5); assert(at(59, 7) === 0 && at(59, 3) + at(59, 11) > 0, "the sun is a ring"); let sky = 0; for (let i = 0; i < 120 * 30; i++) sky += (i % 120 < 45 || i % 120 > 73) && at(i % 120, Math.floor(i / 120)) > 0; assert.equal(sky, 0, "no stars by day"); x.ink(0);
+  x.day(1); to(0.5); assert(at(59, 7) === 0 && at(59, 3) + at(59, 11) > 0, "the sun is a ring"); let sky = 0; for (let i = 0; i < 120 * 30; i++) sky += (i % 120 < 45 || i % 120 > 73) && at(i % 120, Math.floor(i / 120)) > 0; assert.equal(sky, 0, "no stars by day"); x.day(0);
   to(1); const swim = at(60, 50); for (let i = 0; i < 60; i++) x.draw(); assert(at(60, 50) === 1 && at(50, 60) === 1, "it stands up " + swim); }
 for (const f of readFileSync("docs/pond.js", "utf8").matchAll(/\bx\.(\w+)\(/g)) assert(x[f[1]], "pond.js calls " + f[1]);
 for (const f of readFileSync("web/pages/try.html", "utf8").matchAll(/\bx\.(\w+)\(/g)) assert(x[f[1]], "try calls " + f[1]);

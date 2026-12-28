@@ -70,7 +70,7 @@ static void in_thing(int kind, int gx, int age, uint32_t ms, int day)
 static void in_word(const char *s) { int n = 0, i; while (s[n]) n++; for (i = 0; i < n; i++) glyph(s[i], 61 - n * 6 + i * 12, 100, 1, 2); }
 static void install_view(void)
 {
-    const int day = P.ink % NINK == INK_DAY; const uint32_t ms = (uint32_t)(tt * 1000.f);
+    const int day = P.day; const uint32_t ms = (uint32_t)(tt * 1000.f);
     char b[5]; int i, off, n, there;
     if (ui_prog < in_at - 0.02f || ui_prog <= 0) { in_at = ui_prog; in_end = 0; for (i = 0; i < IN_N; i++) in_lit[i] = 0; }   /* (again from the start) */
     if (!ui_fail) in_at += (ui_prog - in_at) * 0.12f;

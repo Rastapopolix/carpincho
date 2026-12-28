@@ -168,7 +168,7 @@ static void land_thing(uint32_t el, int gx, int H, int foot, int day)
 }
 static void land_view(int top, int H, int foot)                /* the sky from row top, the shore on row H, its light on the water */
 {
-    int day = P.ink % NINK == INK_DAY, i, x, y, mx = rd(ld_mx * (float)W / 120.f), my = top + 6 + rd(ld_my * (float)(H - top - 6) / 34.f), stars = rd(ld_stars),
+    int day = P.day, i, x, y, mx = rd(ld_mx * (float)W / 120.f), my = top + 6 + rd(ld_my * (float)(H - top - 6) / 34.f), stars = rd(ld_stars),
         cover = 6 + (stars - 4) * 7 / 18;                      /* (6 steering, near Tessera's own with ENERGY off; 13 still) */
     uint32_t s = ld.seed;
     for (i = 0; i < 25 && !day; i++) {

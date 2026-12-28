@@ -12,9 +12,12 @@ volatile live_t L;
 volatile uint8_t mv[MV_COUNT];
 ev_t evq[32]; volatile uint32_t evw;
 const uint8_t RATE16[NRATE] = {8, 4, 3, 2, 1};
-const uint8_t SCALE[NSCALE][8] = {                             /* [0]: how many; MIN DOR MAJ PENT HIRA PHR LYD WHOL */
+/* [0]: how many. Tessera's twelve-note scales (its scales.h); a pond keeps the number, so a new one goes at the end. ui.c has their names and order */
+const uint8_t SCALE[NSCALE][13] = {
     {7, 0, 2, 3, 5, 7, 8, 10}, {7, 0, 2, 3, 5, 7, 9, 10}, {7, 0, 2, 4, 5, 7, 9, 11}, {5, 0, 3, 5, 7, 10},
-    {5, 0, 2, 3, 7, 8}, {7, 0, 1, 3, 5, 7, 8, 10}, {7, 0, 2, 4, 6, 7, 9, 11}, {6, 0, 2, 4, 6, 8, 10}};
+    {5, 0, 2, 3, 7, 8}, {7, 0, 1, 3, 5, 7, 8, 10}, {7, 0, 2, 4, 6, 7, 9, 11}, {6, 0, 2, 4, 6, 8, 10},
+    {12, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11}, {7, 0, 2, 4, 5, 7, 9, 10}, {5, 0, 2, 4, 7, 9}, {7, 0, 2, 3, 5, 7, 8, 11}, {7, 0, 1, 3, 5, 6, 8, 10}, {7, 0, 2, 3, 5, 7, 9, 11},
+    {6, 0, 3, 5, 6, 7, 10}, {8, 0, 1, 3, 4, 6, 7, 9, 10}, {8, 0, 2, 3, 5, 6, 8, 9, 11}, {5, 0, 1, 5, 7, 8}, {5, 0, 2, 5, 7, 9}, {5, 0, 1, 5, 6, 10}, {5, 0, 2, 3, 7, 9}, {5, 0, 4, 5, 7, 11}, {5, 0, 3, 5, 7, 10}};
 static const uint8_t STACK[NSTACK][3] = {{0, 2, 4}, {0, 3, 6}, {0, 4, 8}, {0, 4, 9}, {0, 1, 4}};
 static uint32_t s16, seed;
 static int px_, py_, hx_, spill_, was_hold, turn_at_;
