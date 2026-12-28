@@ -197,6 +197,7 @@
 #undef SU_MON
 #undef SU_NB
 #undef SU_PICTURE
+#undef SU_QUIET
 #undef SU_ROW
 #undef SU_SEL
 #undef SU_WIRES
@@ -567,15 +568,16 @@
 #undef su_list
 #undef su_midi
 #undef su_n
+#undef su_name
+#undef su_new
 #undef su_note
 #undef su_open
 #undef su_outs
 #undef su_s
 #undef su_say
+#undef su_says
 #undef su_to
-#undef su_top
 #undef su_value
-#undef su_words
 #undef sw_
 #undef swim_t
 #undef swim_wake

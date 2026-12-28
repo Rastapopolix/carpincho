@@ -48,10 +48,12 @@ static const card_t HMV[7] = {{"DIVE", "IT GOES UNDER: DARKER, MORE ECHO AND REV
 static const card_t HMN[11] = {{"SETTINGS", "WHAT YOU SET ONCE. HOLD HOME AGAIN, OR PRESS OCT-, TO GO BACK TO WHERE YOU WERE. A TAP OF SAVE KEEPS IT ALL."},
     {"SELECT", H_ROW}, {"ALGORITHM", H_NIL}, {"PRESETS", H_ROW}, {"KNOB 1", H_ROW}, {"KNOB 2", "THE SETTING'S VALUE."}, {"KNOB 3", H_NIL}, {"KNOB 4", H_NIL}, {"", ""},
     {"OCT-", "BACK. WITH SAVE HELD: UNDO."}, {"OCT+", "THE NEXT VALUE. ON ABOUT, IT GOES IN. HELD, HELP."}};
+static const char *su_name(int r); static const char *su_says(int r);   /* setup.c's: a row of the settings */
 /* a card by its number: 0 the page, 1-7 the knobs from SELECT, 10-23 the buttons, 30-36 the keys */
 static card_t card(int id)
 {
     if (id >= 30) return HMV[id - 30];
+    if ((menu_ == 1 || menu_ == 2) && (!id || id == 1 + K_2)) return (card_t){su_name(row_), su_says(row_)};   /* (KNOB 2 is its value) */
     if (menu_ == 3 && !id) return (card_t){"MONITOR", "THE LAST NOTE OR MESSAGE IN AND OUT BY MIDI, WHETHER CROW IS THERE, AND THE LAST LINE TO IT AND FROM IT."};
     if (menu_ && (id < 8 || id == 10 + B_OCTD || id == 10 + B_OCTU)) return HMN[id < 8 ? id : id - 10 - B_OCTD + 9];
     if (id >= 10) return HBT[id - 10];

@@ -17,7 +17,7 @@ static void crow(void) { uint8_t b[65]; uint32_t n; lg[0] = 0; while ((n = crow_
 static void fresh(void) { eng_boot(); out_boot(); ui_boot(); ui_pond(4); memset(heard_v, 0, sizeof heard_v); nnote = 0; }
 static void settle(void) { int i; for (i = 0; i < 3000; i++) eng_run(.001f, 1, out); }
 extern uint8_t row_at(void);
-static int sets_(void) { int i, n = 0; ui_draw(); for (i = 0; i < 6; i++) n += fb[120 * (12 + 10 * i)] == 7 && fb[120 * (12 + 10 * i) + 1] == 7; return n == 1; }   /* one row of the settings is chosen */
+static int sets_(void) { int i, n = 0; ui_draw(); for (i = 0; i < 10; i++) n += fb[120 * (13 + 9 * i)] == 7 && fb[120 * (13 + 9 * i) + 1] == 7; return n == 1; }   /* one row of the settings is chosen */
 static void row(int r) { int i; for (i = 0; i < 20; i++) ui_enc(K_1, -1); if (r < SU_HOST) { while (row_at() != r) ui_enc(K_1, 1); return; } while (row_at() != SU_WIRES) ui_enc(K_1, 1); ui_enc(K_2, 1); while (row_at() != r) ui_enc(K_1, 1); }
 static void press(int b) { ui_btn(b, 1); ui_btn(b, 0); }
 static int in_scale(int m) { int i, r = (m - 36 - P.root - L.key + 120) % 12; const uint8_t *s = scale_(); for (i = 0; i < s[0]; i++) if (s[1 + i] == r) return 1; return 0; }

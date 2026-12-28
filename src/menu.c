@@ -8,7 +8,8 @@ static const uint8_t SU_A[] = {SU_COLOR, SU_DAY, SU_ACCEL, SU_LIGHTS, SU_DARK, S
 #define SU_SEL 7
 #define SU_INV(s) inv(s, 1, 1, 1)
 #define su_foot kp_foot
-#define su_host(y) ((void)(y))
+#define SU_QUIET (!kp_due && !(kp_ask > 0))
+#define su_host() ((const char *)0)
 static void about_(int back) { page = PG_ABOUT; about_t = 0; about_qr = 0; about_back = (uint8_t)back; }
 static const char *su_value(int r)
 {
