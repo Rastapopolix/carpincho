@@ -18,6 +18,15 @@ const uint8_t SCALE[NSCALE][13] = {
     {5, 0, 2, 3, 7, 8}, {7, 0, 1, 3, 5, 7, 8, 10}, {7, 0, 2, 4, 6, 7, 9, 11}, {6, 0, 2, 4, 6, 8, 10},
     {12, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11}, {7, 0, 2, 4, 5, 7, 9, 10}, {5, 0, 2, 4, 7, 9}, {7, 0, 2, 3, 5, 7, 8, 11}, {7, 0, 1, 3, 5, 6, 8, 10}, {7, 0, 2, 3, 5, 7, 9, 11},
     {6, 0, 3, 5, 6, 7, 10}, {8, 0, 1, 3, 4, 6, 7, 9, 10}, {8, 0, 2, 3, 5, 6, 8, 9, 11}, {5, 0, 1, 5, 7, 8}, {5, 0, 2, 5, 7, 9}, {5, 0, 1, 5, 6, 10}, {5, 0, 2, 3, 7, 9}, {5, 0, 4, 5, 7, 11}, {5, 0, 3, 5, 7, 10}};
+/* USER, your own: from a bit a semitone. Two rows, so the sound never reads one half made */
+static uint8_t user_[2][13]; static volatile uint8_t user_at;
+void scale_user(uint32_t bits)
+{
+    uint8_t *u = user_[user_at ^ 1]; uint32_t i; int n = 0;
+    for (i = 0; i < 12u; i++) if ((bits | 1u) >> i & 1u) u[++n] = (uint8_t)i;
+    u[0] = (uint8_t)n; __asm__ volatile("" ::: "memory"); user_at ^= 1;
+}
+const uint8_t *scale_(void) { return P.scale < NSCALE ? SCALE[P.scale] : user_[user_at]; }
 static const uint8_t STACK[NSTACK][3] = {{0, 2, 4}, {0, 3, 6}, {0, 4, 8}, {0, 4, 9}, {0, 1, 4}};
 static uint32_t s16, seed;
 static int px_, py_, hx_, spill_, was_hold, turn_at_;
@@ -29,7 +38,7 @@ static float lim_(float v) { return v < 0 ? 0 : v > DEG - 1 ? DEG - 1 : v; }
 static int rd_(float v) { return (int)(v + 0.5f); }
 int note_midi(int d)
 {
-    const uint8_t *s = SCALE[P.scale % NSCALE];
+    const uint8_t *s = scale_();
     int m = 36 + (P.root + L.key) % 12 + 12 * (d / s[0]) + s[1 + d % s[0]];
     while (m > 96) m -= 12;
     return m;
@@ -46,7 +55,7 @@ static int col_(void)
     return c;
 }
 /* the melody, an octave over the chord's own rows; the twin in the DEEP takes it from your column, against your hand */
-static int mel_(void) { return (twin_() == TW_DEEP ? DEG - 1 - rd_(L.x) : rd_(L.y)) + SCALE[P.scale % NSCALE][0]; }
+static int mel_(void) { return (twin_() == TW_DEEP ? DEG - 1 - rd_(L.x) : rd_(L.y)) + scale_()[0]; }
 static int abs_(int v) { return v < 0 ? -v : v; }
 /* LEAD: each bird goes to the nearest note of the new chord, whichever way round moves the three of them least */
 static void lead_(void)
@@ -86,7 +95,7 @@ static void ring_(int v, int vel, float x, float y)
 static void hit_up(int v, int lvl, int up, note_fn out)        /* lvl: 0..100 of its VEL; up: semitones over its note */
 {
     if (!P.on[v]) return;
-    if (v < 3) { int d = L.chord[v]; while (d > DEG - 1) d -= SCALE[P.scale % NSCALE][0]; ring_(v, lvl, (float)d, L.y); }
+    if (v < 3) { int d = L.chord[v]; while (d > DEG - 1) d -= scale_()[0]; ring_(v, lvl, (float)d, L.y); }
     else ring_(v, lvl, L.x, L.y);
     out(v, L.midi[v] + up, P.o[v].vel * lvl / 100 < 1 ? 1 : P.o[v].vel * lvl / 100);
 }
@@ -174,7 +183,7 @@ static void yuzus(note_fn out)                                 /* rung, once, on
         inside[i] = 1;
         ring_(V_BELL, i, L.zx[i], z->y);
         if (z->key) { L.key = (uint8_t)((L.key + z->by) % 12u); look(); }   /* (BY is + 12 already) */
-        else { L.midi[V_BELL] = (uint8_t)note_midi(z->note + SCALE[P.scale % NSCALE][0]); out(V_BELL, L.midi[V_BELL], z->vel); }
+        else { L.midi[V_BELL] = (uint8_t)note_midi(z->note + scale_()[0]); out(V_BELL, L.midi[V_BELL], z->vel); }
     }
 }
 void eng_step(note_fn out)

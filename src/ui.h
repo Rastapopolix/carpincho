@@ -15,6 +15,7 @@ void ui_key(int k, int down);                                  /* 0..26, F3 up *
 void ui_btn(int b, int down);
 void ui_enc(int e, int d);
 void ui_point(float x, float y);                              /* (CP_WIDE) */
+void ui_power(int bars);                                       /* 0-3, 4 on USB, -1 not known */
 void ui_draw(void);                                            /* a picture, 30 a second */
 uint16_t ui_pal(int i);
 uint32_t ui_rgb(int i);                                         /* the same, 0xRRGGBB */

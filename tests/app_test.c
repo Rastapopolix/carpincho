@@ -27,6 +27,7 @@ static void key(unsigned k, int d) { if (d) fm1_in.notes_pressed |= 1u << k, fm1
 static void enc(unsigned id, int d) { fm1_in.enc_steps[id] = (int16_t)d; app_frame(fm1_ms += 40); }
 static char got[2000]; static void crow_read(void) { unsigned n = 0, k; while (n < 1900 && (k = crow_take((uint8_t *)got + n, 64))) n += k; got[n] = 0; }
 static unsigned out_n(unsigned st) { unsigned i, c = 0; for (i = mo_r; i != mo_w; i++) c += (midi_out_q[i % MQ_] >> 8 & 0xFF) == st; return c; }
+static void run_(unsigned n) { unsigned k; for (k = 0; k < n; k += 40) { audio(40); app_frame(fm1_ms); } }
 int main(void)
 {
     unsigned i, lit = 0, other = 0;
@@ -54,9 +55,15 @@ int main(void)
     i = cp_P.how; enc(2, 1); ok("  KNOB 1 right: the manual's code", cp_about_qr == 1 && cp_page == cp_PG_ABOUT); enc(2, -1); ok("  left: the mark", !cp_about_qr && cp_P.how == i);
     btn(12); audio(50); ok("PLAY again: stopped", !cp_playing);
     usb.up = 1; usb.config = 1; mo_r = mo_w; btn(4); enc(2, 1); btn(12); audio(100); ok("bird 1 to MIDI: a note on channel 1", out_n(0x90) >= 1); btn(12); audio(20); ok("  let go at STOP", out_n(0x80) >= 1);
-    hold(8); for (i = 0; i < 14; i++) app_frame(fm1_ms += 34); let(8); ok("HOME held: the settings", cp_menu_ == 1); enc(2, 1); enc(2, 1); enc(3, 1); app_usb_host(); btn(8); ok("  USB HOST asks the platform for the port", uh.want == 1);
+    hold(8); for (i = 0; i < 14; i++) app_frame(fm1_ms += 34); let(8); ok("HOME held: the settings", cp_menu_ == 1); for (i = 0; i < 7; i++) enc(2, 1); enc(3, 1); enc(3, 1); app_usb_host(); btn(8); ok("  USB HOST asks the platform for the port", uh.want == 1);
     uh_crow = 1; btn(4); enc(2, 2); audio(60); crow_read(); btn(12); audio(60); crow_read(); printf("     %s", got); ok("bird 1 to Just Friends through crow", strstr(got, "ii.jf.play_voice(") != 0); btn(12); audio(20);
-    { static const char EG[] = "^^change(1,1)\n\r"; crow_in((const uint8_t *)EG, 15); ok("crow's input read", cp_edges == 1); }
+    { static const char EG[] = "^^change(1,1)\n\r"; crow_in((const uint8_t *)EG, 15); ok("crow's input: nothing, unless asked", cp_edges == 0); cp_P.cin = 1; audio(60); crow_in((const uint8_t *)EG, 15); ok("  then read", cp_edges == 1); cp_P.cin = 0; audio(60); crow_read(); }
+    /* the FM-1's own settings (device.c) */
+    { unsigned k, c0, lit_, t0; cp_page_to(cp_PG_CLOCK + 1); cp_P.bpm = 60; fm1_ms += 500; for (k = 0; k < 12; k++) { fm1_in.enc_steps[2] = 1; app_frame(fm1_ms += 20); } t0 = cp_P.bpm; ok("KNOB ACCEL: a fast turn goes further", t0 > 90); cp_ui_btn(6, 1); for (k = 0; k < 14; k++) app_frame(fm1_ms += 34); cp_ui_btn(6, 0); enc(2, 1); enc(2, 1); enc(3, -1); btn(0); cp_page_to(cp_PG_CLOCK + 1); fm1_ms += 500; for (k = 0; k < 12; k++) { fm1_in.enc_steps[2] = -1; app_frame(fm1_ms += 20); } ok("  off: a click a step", cp_P.bpm == t0 - 12); cp_own_boot();
+      app_frame(fm1_ms += 40); ok("LIGHTS", fm1_led_dim_mask[0] == 15);
+      usb.config = 0; dev_batt = 600; run_(1200); lit_ = cp_ui_batt == 3; dev_batt = 500; run_(1200); ok("BATTERY: three bars, then low", lit_ && cp_ui_batt == 0); usb.config = 1; run_(1200); ok("  on USB", cp_ui_batt == 4);
+      { static const uint8_t D[11] = {1, 2, 1, 0, 0, 0, 0, 48, 0, 0xB5, 10}; cp_own_in(D, 11); } run_(40); c0 = blits; for (k = 0; k < 290; k++) app_frame(fm1_ms += 1000); ok("SCREEN OFF, 5 MIN: not yet", dev_st == DEV_ON && blits > c0); for (k = 0; k < 20; k++) app_frame(fm1_ms += 1000); c0 = blits; run_(1000); ok("  then dark, and nothing drawn", dev_st == DEV_OFF && blits == c0);
+      k = cp_page; fm1_in.pressed |= 1u << 3; fm1_in.buttons |= 1u << 3; run_(600); ok("  a touch wakes it, and does nothing else", dev_st == DEV_ON && cp_page == k); fm1_in.buttons = 0; run_(200); c0 = blits; run_(200); ok("  then it is as before", blits > c0); btn(3); ok("  and the next one acts", cp_page != k); cp_own_boot(); }
     app_quiet(); ok("nothing written to flash without SAVE", writes == 0);
     audio(200); btn(8); cp_P.bpm = 151; btn(9); for (i = 0; i < 80; i++) app_frame(fm1_ms += 34); ok("SAVE tapped: written, in its own sector alone", writes > 1 && !outside && !memcmp(chip + 0xF9000, "CAR1", 4) && chip[0xF9FFF] == 255);
     cp_P.bpm = 60; app_boot_state(); ok("  power-on: it is back", cp_P.bpm == 151);
