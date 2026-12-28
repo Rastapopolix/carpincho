@@ -195,8 +195,7 @@
 #define Y_ cp_Y_
 #define about_ cp_about_
 #define about_back cp_about_back
-#define about_qr cp_about_qr
-#define about_t cp_about_t
+#define about_n cp_about_n
 #define abs_ cp_abs_
 #define acc cp_acc
 #define act_kind cp_act_kind
@@ -594,6 +593,7 @@
 #define wat cp_wat
 #define water cp_water
 #define woke cp_woke
+#define words cp_words
 #define wround cp_wround
 #define ws cp_ws
 #define ws_at cp_ws_at
