@@ -15,7 +15,7 @@ enum { H_CHORD, H_SPILL, H_LINE, H_ROAM, H_COUNT };            /* PLAY */
 enum { OR_BIRDS, OR_UP, OR_DOWN, OR_UD, OR_RAND, OR_COUNT };     /* LINE's ORDR */
 enum { TW_OFF, TW_SIDE, TW_DEEP, TW_COUNT };                   /* TWIN */
 enum { MV_DIVE, MV_TWIN, MV_SPILL, MV_HOLD, MV_COUNT };        /* the first four black keys */
-enum { NRATE = 5, NSCALE = 8, NSTACK = 5, NTIME = 4, NRATIO = 5 };
+enum { NRATE = 5, NSCALE = 23, NSTACK = 5, NTIME = 4, NRATIO = 5 };
 enum { B_FX, B_SEL, B_ENV, B_LFO, B_EDIT, B_GLO, B_HOME, B_SAVE, B_ARP, B_SEQ, B_PLAY, B_REC, B_OCTD, B_OCTU, B_COUNT };
 enum { K_SELECT, K_ALGO, K_PRESETS, K_1, K_2, K_3, K_4, K_COUNT };
 typedef struct { uint8_t out, och, len, vel; } dest_t;         /* where a voice plays (out.h), its LEN in 16ths */
@@ -27,7 +27,7 @@ typedef struct {                                               /* what a project
     uint8_t on[4];
     uint8_t echo, time, fdbk, rvrb;
     uint8_t tone[2], ratio[2], atk[2], dec[2];                 /* the birds', yours */
-    uint8_t ink, mclk, cclk, cin;                              /* MIDI clock out; crow's clock output (0 none); input 1 the clock */
+    uint8_t ink, day, mclk, cclk, cin;                         /* the colours, on paper; MIDI clock out; crow's clock output (0 none); input 1 the clock */
     dest_t o[4];
     yuzu_t z[NYZ];
     wake_t w[NWK];
@@ -43,7 +43,7 @@ extern pond_t P;
 extern volatile live_t L;
 extern volatile uint8_t mv[MV_COUNT];                          /* the moves, on or off */
 extern ev_t evq[32]; extern volatile uint32_t evw;             /* what sounded, for the screen's rings */
-extern const uint8_t SCALE[NSCALE][8], RATE16[NRATE];
+extern const uint8_t SCALE[NSCALE][13], RATE16[NRATE];
 /* engine.c: from the audio */
 void eng_boot(void);
 void eng_step(note_fn out);                                    /* a 16th begins */

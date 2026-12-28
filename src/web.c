@@ -39,7 +39,8 @@ X(point) void point(float x, float y) { ui_point(x, y); }
 X(wake) void wake(int k) { run_cmd(C_WAKE | (uint32_t)k); }
 X(play) void play(int on) { if (!playing == !!on) run_cmd(C_PLAY); }
 X(is_playing) int is_playing(void) { return playing; }
-X(ink) void ink(int i) { P.ink = (uint8_t)i; }
+X(ink) void ink(int i) { P.ink = (uint8_t)i; }                   /* INK_ (ui.c) */
+X(day) void day(int d) { P.day = d != 0; }
 X(twin) void twin(int t) { P.twin = (uint8_t)t; }
 X(how) void how(int h) { P.how = (uint8_t)h; }
 X(dive) void dive(int d) { P.dive = (uint8_t)d; }

@@ -1,9 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * The site's ponds: the firmware's own C (carpincho.wasm), one for each canvas with data-pond; by day (theme.js) in
- * the firmware's own DAY. */
+ * the firmware's own day look. */
 const VIEW = { panel: 0, bare: 1, wide: 2, install: 3, boot: 4, mark: 5, logo: 6, hub: 7 };
 const still = matchMedia("(prefers-reduced-motion: reduce)");
-export const look = (x) => x.ink(document.documentElement.classList.contains("day") ? 7 : 0);   /* INK_DAY, INK_BLUE (src/ui.c) */
+export const look = (x) => { const day = document.documentElement.classList.contains("day"); x.ink(day ? 1 : 0); x.day(day ? 1 : 0); };   /* INK_YELLOW, sepia on paper; INK_BLUE (src/ui.c) */
 let mod;
 export const load = () => mod ??= fetch(new URL("carpincho.wasm", import.meta.url)).then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.arrayBuffer(); }).then((b) => WebAssembly.compile(b));
 const rgba = (v) => { const r = v >> 11, g = v >> 5 & 63, b = v & 31; return (0xff000000 | (b << 3 | b >> 2) << 16 | (g << 2 | g >> 4) << 8 | (r << 3 | r >> 2)) >>> 0; };

@@ -106,7 +106,7 @@ static void list(int i, const char *l, const char *v)
 static void arrow(int x, int right) { int i; for (i = 0; i < 3; i++) fill(x + (right ? i : 2 - i), 113 + i, 1, 5 - 2 * i, 1); }
 static void foot(int set, int on)
 {
-    static const char *const T[3][4] = {{"POND", "LINE", "WAKE", "YUZU"}, {"HARM", "VOICE", "WATER", 0}, {"OUT", "CLOCK", "SETUP", 0}};
+    static const char *const T[3][4] = {{"POND", "LINE", "WAKE", "YUZU"}, {"HARM", "VOICE", "WATER", 0}, {"OUT", "CLOCK", 0, 0}};
     int i, x = set ? 7 : 2;
     fill(0, 109, 120, 11, 0); fill(0, 109, 120, 1, 1);
     if (set) arrow(1, 0);
@@ -150,7 +150,7 @@ static void ring(float cx, float cy, float k, int v, int top, int bot)
         float a; int x, y;
         if (k > 8.f && i % (k > 16.f ? 4 : 3) == 0) continue;
         a = (float)i / (float)n * 6.283f; x = rd(cx + k * fcos(a)); y = rd(cy + k * 0.42f * fsin(a));
-        if (y > top && y < bot) px(x, y, c < 3 && v < 3 && P.ink == INK_MOSAIC ? vi(v) : c);
+        if (y > top && y < bot) px(x, y, c < 3 && v < 3 && P.ink >= INK_MOSAIC ? vi(v) : c);
     }
 }
 static void rings(int top, int bot) { int i; for (i = 0; i < 9; i++) if (rg[i].on) ring(rg[i].x, rg[i].y, rg[i].r, rg[i].v, top, bot); }
@@ -319,7 +319,7 @@ static int mark_at(int x, int y) { return MARK[(y * 120 + x) >> 2] >> (6 - 2 * (
 /* ABOUT's second picture: the code that opens the manual, dark on light, night or day: six pixels a module, four modules clear round it */
 static void qr_view(void)
 {
-    const int day = P.ink % NINK == INK_DAY, light = day ? 0 : 1, dark = day ? 1 : 0; int x, y;
+    const int day = P.day, light = day ? 0 : 1, dark = day ? 1 : 0; int x, y;
     text("MANUAL", 2, 1, 1);
     fill(4, 9, 3 * ABOUT_QR_N + 24, 3 * ABOUT_QR_N + 24, light);
     for (y = 0; y < ABOUT_QR_N; y++) for (x = 0; x < ABOUT_QR_N; x++)

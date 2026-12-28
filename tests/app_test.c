@@ -46,14 +46,14 @@ int main(void)
     btn(3); enc(2, 2); ok("SEL, KNOB 1: ROOT", cp_P.root == 4); hold(9); btn(0); let(9); ok("SAVE held, OCT-: undone", cp_P.root == 2);
     btn(8); enc(0, 2); ok("SELECT: past LINE to WAKE, SEQ lit", cp_led_btn[9] == 2 && cp_led_btn[6] == 1); i = cp_P.home; hold(9); enc(0, 1); let(9); ok("SAVE held, SELECT: another pond, still WAKE", cp_P.home == (i + 1) % 5 && cp_led_btn[9] == 2); hold(9); enc(0, -1); let(9);
     { static char w[9][20]; int p, id, n = 0, wrong = 0, back = cp_page_at();   /* help: every card fits its nine lines */
-      for (p = 0; p < 10; p++) for (cp_page_to(p), id = 0; id < 37; id++) { if ((id > 7 && id < 10) || (id > 23 && id < 30)) continue; cp_card_t c = cp_card(id); n++; if (cp_h_wrap(c.says, w) < 1 || !*c.name || strlen(c.name) > 15) { wrong++; printf("     too long: %s on page %d\n", c.name, p + 1); } }
-      cp_page_to(back); printf("     %d help cards\n", n); ok("every help card fits", !wrong);
+      for (p = 0; p < 10; p++) for (cp_page_to(p % 9), cp_menu_ = p == 9, id = 0; id < 37; id++) { if (p == 9 && id == 8) continue; if ((id > 7 && id < 10) || (id > 23 && id < 30)) continue; cp_card_t c = cp_card(id); n++; if (cp_h_wrap(c.says, w) < 1 || !*c.name || strlen(c.name) > 15) { wrong++; printf("     too long: %s on page %d\n", c.name, p + 1); } }
+      cp_menu_ = 0; cp_page_to(back); printf("     %d help cards\n", n); ok("every help card fits", !wrong);
       hold(1); for (n = 0; n < 14; n++) app_frame(fm1_ms += 34); ok("OCT+ held: help, OCT+'s step not taken", cp_h_show() && !cp_help_ && cp_keys_at == 3); enc(2, 1); ok("  KNOB 1: its card", cp_help_ == 4); let(1); ok("  let go: back", !cp_h_show() && cp_keys_at == 3); btn(1); ok("  tapped: a step", cp_keys_at == 4); btn(0); }
     hold(9); btn(8); let(9); ok("SAVE held, HOME: ABOUT", cp_led_btn[6] == 1);
     i = cp_P.how; enc(2, 1); ok("  KNOB 1 right: the manual's code", cp_about_qr == 1 && cp_page == cp_PG_ABOUT); enc(2, -1); ok("  left: the mark", !cp_about_qr && cp_P.how == i);
     btn(12); audio(50); ok("PLAY again: stopped", !cp_playing);
     usb.up = 1; usb.config = 1; mo_r = mo_w; btn(4); enc(2, 1); btn(12); audio(100); ok("bird 1 to MIDI: a note on channel 1", out_n(0x90) >= 1); btn(12); audio(20); ok("  let go at STOP", out_n(0x80) >= 1);
-    btn(7); btn(7); enc(2, 1); app_usb_host(); ok("SETUP: HOST asks the platform for the port", uh.want == 1);
+    hold(8); for (i = 0; i < 14; i++) app_frame(fm1_ms += 34); let(8); ok("HOME held: the settings", cp_menu_ == 1); enc(2, 1); enc(2, 1); enc(3, 1); app_usb_host(); btn(8); ok("  USB HOST asks the platform for the port", uh.want == 1);
     uh_crow = 1; btn(4); enc(2, 2); audio(60); crow_read(); btn(12); audio(60); crow_read(); printf("     %s", got); ok("bird 1 to Just Friends through crow", strstr(got, "ii.jf.play_voice(") != 0); btn(12); audio(20);
     { static const char EG[] = "^^change(1,1)\n\r"; crow_in((const uint8_t *)EG, 15); ok("crow's input read", cp_edges == 1); }
     app_quiet(); ok("nothing written to flash", writes == 0);
