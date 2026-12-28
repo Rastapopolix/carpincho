@@ -10,6 +10,7 @@
 enum { INK_BLUE, INK_YELLOW, INK_WHITE, INK_GREEN, INK_RED, INK_ORANGE, INK_PINK, INK_HOT, INK_LILAC, INK_MOSAIC, INK_SUNSET, INK_OCEAN, INK_NEON, NINK };
 static const char *const INKN[NINK] = {"BLUE", "YELLOW", "WHITE", "GREEN", "RED", "ORANGE", "PINK", "HOT PINK", "LILAC", "MOSAIC", "SUNSET", "OCEAN", "NEON"};
 static const uint8_t INK_AS[NINK] = {INK_BLUE, INK_YELLOW, INK_WHITE, INK_GREEN, INK_PINK, INK_YELLOW, INK_PINK, INK_PINK, INK_LILAC, INK_MOSAIC, INK_SUNSET, INK_OCEAN, INK_NEON};   /* on paper some are the same: the one that stands for it */
+static float save_t;
 static uint8_t save_on, save_used;                             /* SAVE held; something done with it */
 #include "draw.c"
 enum { PG_POND, PG_WAKE, PG_YUZU, PG_HARM, PG_VOICE, PG_WATER, PG_OUT, PG_CLOCK, PG_ABOUT };
@@ -82,14 +83,54 @@ void ui_pond(int n)                                            /* a pond, its co
 }
 static uint32_t stir;
 void ui_stir(uint32_t t) { stir = t; }
+/* ---- what is kept (keep.c): the pond, its wakes and yuzu, the outputs, and the settings ---- */
+#define KP_LEN 1024u
+#define KP_MAGIC 0x31524143u                                   /* "CAR1" */
+#define KP_POOL CP_POOL
+static void kp_say(const char *s) { say(s); }
+#include "keep.c"
+static const uint8_t OLO[O_COUNT] = {0, 1, 0, 0, 0}, OHI[O_COUNT] = {0, 16, CR_COUNT - 1, 6, 4};   /* an output's channels */
+#define AT(f) (uint8_t)__builtin_offsetof(pond_t, f)
+static const struct { uint8_t at, lo, hi; } KSET[] = {         /* part 1, a byte each. FIXED: only add at the end */
+    {AT(home), 0, NPOND - 1}, {AT(bpm), 40, 220}, {AT(root), 0, 11}, {AT(scale), 0, NSCALE - 1}, {AT(stack), 0, NSTACK - 1}, {AT(lead), 0, 1}, {AT(how), 0, H_COUNT - 1}, {AT(rate), 0, NRATE - 1},
+    {AT(twin), 0, TW_COUNT - 1}, {AT(dive), 0, 100}, {AT(order), 0, OR_COUNT - 1}, {AT(octs), 1, 2}, {AT(on), 0, 1}, {AT(on) + 1, 0, 1}, {AT(on) + 2, 0, 1}, {AT(on) + 3, 0, 1},
+    {AT(echo), 0, 100}, {AT(time), 0, NTIME - 1}, {AT(fdbk), 0, 100}, {AT(rvrb), 0, 100}, {AT(tone), 0, 100}, {AT(tone) + 1, 0, 100}, {AT(ratio), 0, NRATIO - 1}, {AT(ratio) + 1, 0, NRATIO - 1},
+    {AT(atk), 0, 100}, {AT(atk) + 1, 0, 100}, {AT(dec), 0, 100}, {AT(dec) + 1, 0, 100}, {AT(ink), 0, NINK - 1}, {AT(day), 0, 1}, {AT(mclk), 0, 1}, {AT(cclk), 0, 4}, {AT(cin), 0, 1}};
+enum { KP_SET = 1, KP_OUTS, KP_YUZU, KP_WAKE };
+static void kp_out(void)
+{
+    const uint8_t *p = (const uint8_t *)&P; uint32_t a, i, k;
+    a = kp_part(KP_SET); for (i = 0; i < sizeof KSET / sizeof *KSET; i++) kp_b(p[KSET[i].at]); kp_end(a);
+    a = kp_part(KP_OUTS); for (i = 0; i < 4u; i++) { kp_b(P.o[i].out); kp_b(P.o[i].och); kp_b(P.o[i].len); kp_b(P.o[i].vel); } kp_end(a);
+    a = kp_part(KP_YUZU); for (i = 0; i < NYZ; i++) { const yuzu_t *z = &P.z[i]; if (!z->on) continue; kp_b((int)i); kp_b(z->x); kp_b(z->y); kp_b(z->key); kp_b(z->note); kp_b(z->by); kp_b(z->goes); kp_b(z->vel); } kp_end(a);
+    for (i = 0; i < NWK; i++) {                                /* a part a wake: which, its knobs, where it went */
+        const wake_t *w = &P.w[i]; if (!w->rec) continue;
+        a = kp_part(KP_WAKE); kp_b((int)i); kp_b(w->n); kp_b(w->drift); kp_b(w->pull); kp_b(w->fade); for (k = 0; k < w->rec; k++) { kp_b(w->xy[k][0]); kp_b(w->xy[k][1]); } kp_end(a);
+    }
+}
+static void kp_in(int tag, const uint8_t *d, uint32_t n)
+{
+    uint32_t i;
+    if (tag == KP_SET) for (i = 0; i < n && i < sizeof KSET / sizeof *KSET; i++) ((uint8_t *)&P)[KSET[i].at] = (uint8_t)lim(d[i], KSET[i].lo, KSET[i].hi);
+    if (tag == KP_OUTS) for (i = 0; i < 4u && n >= 4u; i++, n -= 4u, d += 4) {
+        dest_t *o = &P.o[i]; o->out = (uint8_t)lim(d[0], 0, O_COUNT - 1); o->och = (uint8_t)lim(d[1], OLO[o->out], OHI[o->out]); o->len = (uint8_t)lim(d[2], 1, 64); o->vel = (uint8_t)lim(d[3], 4, 124); }
+    if (tag == KP_YUZU) {
+        for (i = 0; i < NYZ; i++) P.z[i].on = 0;
+        for (; n >= 8u; n -= 8u, d += 8) { yuzu_t *z = &P.z[d[0] % NYZ]; z->on = 1; z->x = (uint8_t)lim(d[1], 0, DEG - 1); z->y = (uint8_t)lim(d[2], 0, DEG - 1); z->key = d[3] & 1; z->note = (uint8_t)lim(d[4], 0, 28); z->by = (uint8_t)lim(d[5], 1, 23); z->goes = d[6] & 1; z->vel = (uint8_t)lim(d[7], 4, 124); }
+    }
+    if (tag == KP_WAKE && n >= 7u) {
+        wake_t *w = &P.w[d[0] % NWK]; w->n = (uint8_t)(lim(d[1], 8, WMAX) & ~7); w->drift = (uint8_t)lim(d[2], 0, 8); w->pull = (uint8_t)lim(d[3], 0, 100); w->fade = (uint8_t)lim(d[4], 0, 32);
+        for (i = 0; i < WMAX && 7u + 2u * i <= n; i++) { w->xy[i][0] = (uint8_t)lim(d[5u + 2u * i], 0, DEG - 1); w->xy[i][1] = (uint8_t)lim(d[6u + 2u * i], 0, DEG - 1); } w->rec = (uint8_t)i;
+    }
+}
 void ui_boot(void)
 {
     int i;
     ld_salt = stir;
     P.ink = INK_BLUE; P.day = 0; menu_ = row_ = home_on = about_back = 0; P.mclk = P.cclk = P.cin = 0;
     for (i = 0; i < 4; i++) { P.o[i].out = O_FM1; P.o[i].och = 0; P.o[i].len = i < 3 ? 6 : 2; P.o[i].vel = i < 3 ? 84 : 96; }
-    ui_pond(0);
-    page = PG_POND; octu_ = help_ = 0; hk_ = hb_ = 0; ln = ws = zs = os = vs = 0; keys_at = 3; un_n = un_at = un_key = 0; un_t = msg_t = show_t = idle_t = 0;
+    ui_pond(0); msg_t = 0; i = kp_open();
+    page = PG_POND; octu_ = help_ = 0; hk_ = hb_ = 0; ln = ws = zs = os = vs = 0; keys_at = 3; un_n = un_at = un_key = 0; un_t = show_t = idle_t = 0; if (i) msg_t = 0;
     X_ = 7; Y_ = 9; dive_ = 0; tt = 0; rgn = 0; evr = evw; boot_t = 0.001f;
     for (i = 0; i < 9; i++) rg[i].on = 0;
     for (i = 0; i < NYZ; i++) zo[i] = zv[i] = 0;
@@ -161,7 +202,7 @@ void ui_btn(int b, int down)
     if (!down && hb_ >> b & 1u) { hb_ &= ~(1u << b); return; }
     if (b == B_SAVE) {
         save_on = (uint8_t)down;
-        if (down) { woke(); save_used = 0; } else if (!save_used) say("NO SAVING YET");
+        if (down) { woke(); save_used = 0; save_t = 0; } else if (!save_used && save_t < 0.6f) { if (L.rec) say("RECORDING"); else kp_tap(playing); }   /* tapped: kept */
         return;
     }
     if (b == B_HOME && !save_on) {                             /* let go, the pond or its LINE; held, the settings, or out of them (move) */
@@ -201,7 +242,6 @@ void ui_btn(int b, int down)
     default: break;
     }
 }
-static const uint8_t OLO[O_COUNT] = {0, 1, 0, 0, 0}, OHI[O_COUNT] = {0, 16, CR_COUNT - 1, 6, 4};
 static uint8_t add(uint8_t v, int d, int lo, int hi) { return (uint8_t)lim(v + d, lo, hi); }
 /* the scales' names: a box's, and in full for the header; and the order the knob has them in, Tessera's */
 static const char *const SCN[NSCALE] = {"MIN", "DOR", "MAJ", "MIN5", "HIRA", "PHRY", "LYD", "WHOL", "CHR", "MIX", "MAJ5", "HARM", "LOC", "MEL", "BLUE", "H-W", "W-H", "IN", "YO", "IWAT", "KUMO", "RYUK", "MINY"};
@@ -483,6 +523,8 @@ static void move(void)                                         /* a thirtieth of
     for (i = 0; i < 4; i++) { if (knob_t[i] > 0) knob_t[i] -= dt; if (mv_t[i] < 9.f) mv_t[i] += dt; }
     if (show_t > 0) show_t -= dt;
     if (msg_t > 0) msg_t -= dt;
+    if (save_on && save_t < 9.f) save_t += dt;
+    kp_frame(dt, playing);
     if (un_t > 0) un_t -= dt;
     if (octu_ && octu_t < 9.f) octu_t += dt;
     if (home_on && (hold_t += dt) >= H_WAIT) { home_on = 0; woke(); menu_ ^= 1; row_ = 0; }

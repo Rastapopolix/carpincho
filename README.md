@@ -10,8 +10,9 @@ Instruments).
 **Inspired by** [mouse](https://norns.community/mouse) for monome norns, by cfd90, and through it by Laurie Spiegel's Music
 Mouse (1986), whose idea it is to steer harmony with one pointer. No code from either.
 
-**Status: a first test build, not yet run on an FM-1.** The whole firmware runs on a PC (`./test.sh`). Nothing is written
-to flash, so nothing is saved.
+**Status: a first test build, not yet run on an FM-1.** The whole firmware runs on a PC (`./test.sh`). A tap of SAVE
+keeps it all in flash sector `0xF9000` (`CAR1`, `src/keep.c`), shared with Reel, Tessera MIDI, Achuma, Insular and Ferric: each overwrites
+the others'. Carpincho asks before it writes over what isn't its own.
 
     ./test.sh         the tests
     ./build.sh        the package, tessera/build/carpincho*.fwsc (toolchain and SDK as for Tessera)

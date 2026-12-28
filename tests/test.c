@@ -2,6 +2,7 @@
  * gcc -Isrc -fsanitize=address,undefined tests/test.c src/[a-u]*.c (test.sh) */
 #include "out.h"
 #include "ui.h"
+#include "flash.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -19,6 +20,33 @@ static void press(int b) { ui_btn(b, 1); ui_btn(b, 0); }
 static int in_scale(int m) { int i, r = (m - 36 - P.root - L.key + 120) % 12; const uint8_t *s = SCALE[P.scale]; for (i = 0; i < s[0]; i++) if (s[1 + i] == r) return 1; return 0; }
 extern uint8_t row_at(void);
 #define row_ row_at()
+static void tapped(void) { int i; ui_btn(B_SAVE, 1); ui_draw(); ui_btn(B_SAVE, 0); for (i = 0; i < 4; i++) ui_draw(); }
+/* SAVE tapped: kept over a power-on; what is damaged, or another firmware's, is never read */
+static void kept_test(void)
+{
+    static pond_t was, now; static unsigned char good[4096]; int i, j, k, fine; unsigned q = 9;
+    memset(fl_, 255, sizeof fl_); fl_n = 0; if (playing) run_cmd(C_PLAY); run_block(32); fresh(); L.rec = L.wake = 0; ui_pond(3);
+    P.bpm = 133; P.root = 4; P.scale = 17; P.stack = 2; P.lead = 0; P.how = H_ROAM; P.dive = 40; P.octs = 2; P.order = 3; P.on[1] = 0; P.echo = 12; P.ink = 10; P.day = 1; P.mclk = 1; P.cclk = 3; P.cin = 1;
+    P.o[1].out = O_MIDI; P.o[1].och = 9; P.o[1].len = 5; P.o[1].vel = 44; P.w[0].rec = WMAX; P.w[0].n = WMAX; P.w[2].rec = 16; P.w[2].n = 24; P.w[2].drift = 6; P.w[2].pull = 70; P.w[2].fade = 8;
+    for (i = 0; i < WMAX; i++) for (k = 0; k < 2; k++) { P.w[0].xy[i][k] = (uint8_t)(rand() % DEG); if (i < 16) P.w[2].xy[i][k] = (uint8_t)(rand() % DEG); }
+    was = P; ui_btn(B_SAVE, 1); for (i = 0; i < 30; i++) ui_draw(); ui_btn(B_SAVE, 0); for (i = 0; i < 9; i++) ui_draw(); ok("SAVE held and let go: nothing kept", !fl_n);
+    tapped(); ok("SAVE tapped: kept", fl_n == 1 && !memcmp(fl_, "CAR1", 4)); memset(&P, 0, sizeof P); eng_boot(); ui_boot();
+    for (fine = 1, i = 0; i < NYZ; i++) fine &= was.z[i].on == P.z[i].on && (!P.z[i].on || !memcmp(&was.z[i], &P.z[i], sizeof(yuzu_t)));
+    for (i = 0; i < NWK; i++) fine &= was.w[i].rec == P.w[i].rec && (!P.w[i].rec || (was.w[i].n == P.w[i].n && was.w[i].drift == P.w[i].drift && was.w[i].pull == P.w[i].pull && was.w[i].fade == P.w[i].fade && !memcmp(was.w[i].xy, P.w[i].xy, 2u * P.w[i].rec)));
+    now = P; memcpy(now.z, was.z, sizeof was.z); memcpy(now.w, was.w, sizeof was.w); now.ver = was.ver; ok("  power-on: the pond, its wakes, yuzu, outputs and settings are back", fine && !memcmp(&now, &was, sizeof now));
+    run_cmd(C_PLAY); run_block(32); tapped(); for (i = 0; i < 90; i++) ui_draw(); ok("while it plays: it waits", playing && fl_n == 1); run_cmd(C_PLAY); run_block(32); for (i = 0; i < 30; i++) ui_draw(); ok("  not at once after a stop", fl_n == 1); for (i = 0; i < 30; i++) ui_draw(); ok("  then written", fl_n == 2);
+    memcpy(good, fl_, sizeof good); for (i = k = 0; i < 1024; i++) { memcpy(fl_, good, sizeof good); fl_[i] ^= (unsigned char)(1 << (i & 7)); memset(&P, 0, sizeof P); ui_boot(); k += P.bpm == 133; } ok("any damaged byte: not read", !k);
+    memset(fl_, 0, sizeof fl_); memcpy(fl_, "FER1", 4); fl_[9] = 9; ui_boot(); fl_n = 0; tapped(); fine = !fl_n; tapped(); ok("another firmware's save: only over it at a second tap", fine && fl_n == 1);
+    for (fine = 1, j = 0; j < 3000; j++) {                     /* parts of noise: every value held to its range, and it plays and draws */
+        uint32_t c = ~0u, n = 12; int tag; memset(fl_, 0, 1024); memcpy(fl_, "CAR1", 4);
+        for (tag = 1; tag < 6; tag++) { static const int LEN[6] = {0, 33, 16, 48, 261, 90}; int m = LEN[tag] - (j & 1 ? rand() % 9 : 0); fl_[n] = (unsigned char)(tag == 5 ? 4 : tag); fl_[n + 2] = (unsigned char)m; fl_[n + 3] = (unsigned char)(m >> 8); for (i = 0; i < m; i++) { q = q * 1103515245u + 12345u; fl_[n + 4 + i] = (unsigned char)(q >> 16); } n += 4 + m; }
+        for (i = 0; i < 1024; i++) { c ^= i >= 4 && i < 8 ? 0u : fl_[i]; for (k = 0; k < 8; k++) c = c >> 1 ^ (c & 1u ? 0xEDB88320u : 0u); } c = ~c; for (i = 0; i < 4; i++) fl_[4 + i] = (unsigned char)(c >> 8 * i);
+        memset(&P, 0, sizeof P); eng_boot(); ui_boot(); fine &= P.bpm >= 40 && P.bpm <= 220 && P.scale < NSCALE && P.octs >= 1 && P.octs <= 2; for (i = 0; i < NWK; i++) { fine &= P.w[i].rec <= WMAX && P.w[i].n <= WMAX; for (k = 0; k < P.w[i].rec; k++) fine &= P.w[i].xy[k][0] < DEG && P.w[i].xy[k][1] < DEG; }
+        if (j % 10 == 0) { run_cmd(C_WAKE | (uint32_t)(j / 10 % 3)); run_cmd(C_PLAY); fuzz = 1; for (i = 0; i < 300; i++) run_block(32); for (i = 0; i < 3; i++) { ui_enc(K_SELECT, 1); ui_draw(); } run_cmd(C_PLAY); run_block(32); fuzz = 0; lg[0] = 0; }
+    }
+    ok("3000 saves of noise: every value in its range, and it plays", fine);
+    fl_bad = 1; memset(fl_, 255, sizeof fl_); ui_boot(); tapped(); fl_bad = 0; ok("a chip that takes nothing: nothing breaks", 1); memset(fl_, 255, sizeof fl_);
+}
 int main(void)
 {
     int i, k, n; char nm[8]; static float a[512], b[512];
@@ -134,5 +162,6 @@ int main(void)
         if (L.tx < 0 || L.tx > 21 || L.ty < 0 || L.ty > 21 || L.wake > 3 || L.rec > 3 || P.bpm < 40 || P.bpm > 220) { puts("FAIL out of the pond"); return 1; }
       }
       ok("400000 random moves: the sound stays whole", !nan && pk > .05f); ok("  and the picture", !off); printf("     peak %.2f, pond_t %zu B\n", pk, sizeof(pond_t)); }
+    kept_test();
     puts(bad ? "FAILED" : "all passed"); return bad;
 }
