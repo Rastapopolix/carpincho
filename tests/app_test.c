@@ -53,7 +53,7 @@ int main(void)
       { int bad = 0; for (id = 0; id < cp_SU_COUNT; id++) { cp_card_t c; cp_menu_ = id < cp_SU_HOST ? 1 : 2; cp_row_ = (uint8_t)id; c = cp_card(0); if (cp_h_wrap(c.says, w) < 1 || !*c.name || strlen(c.name) > 15 || strcmp(c.name, cp_card(1 + cp_K_2).name)) { bad++; printf("     too long: %s\n", c.name); } } cp_menu_ = 0; ok("every setting has its card", !bad); }
       hold(1); for (n = 0; n < 14; n++) app_frame(fm1_ms += 34); ok("OCT+ held: help, OCT+'s step not taken", cp_h_show() && !cp_help_ && cp_keys_at == 3); enc(2, 1); ok("  KNOB 1: its card", cp_help_ == 4); let(1); ok("  let go: back", !cp_h_show() && cp_keys_at == 3); btn(1); ok("  tapped: a step", cp_keys_at == 4); btn(0); }
     hold(9); btn(8); let(9); ok("SAVE held, HOME: ABOUT", cp_led_btn[6] == 1);
-    i = cp_P.how; enc(2, 1); ok("  KNOB 1 right: the manual's code", cp_about_qr == 1 && cp_page == cp_PG_ABOUT); enc(2, -1); ok("  left: the mark", !cp_about_qr && cp_P.how == i);
+    i = cp_P.how; enc(2, 1); ok("  KNOB 1 right: the manual's code", cp_about_n == 1 && cp_page == cp_PG_ABOUT); enc(2, 1); ok("  then the mark", cp_about_n == 2); enc(2, -1); enc(2, -1); ok("  left: back to the build", !cp_about_n && cp_P.how == i);
     btn(12); audio(50); ok("PLAY again: stopped", !cp_playing);
     usb.up = 1; usb.config = 1; mo_r = mo_w; btn(4); enc(2, 1); btn(12); audio(100); ok("bird 1 to MIDI: a note on channel 1", out_n(0x90) >= 1); btn(12); audio(20); ok("  let go at STOP", out_n(0x80) >= 1);
     hold(8); for (i = 0; i < 14; i++) app_frame(fm1_ms += 34); let(8); ok("HOME held: the settings", cp_menu_ == 1); for (i = 0; i < 7; i++) enc(2, 1); enc(3, 1); enc(3, 1); app_usb_host(); btn(8); ok("  USB HOST asks the platform for the port", uh.want == 1);

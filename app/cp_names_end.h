@@ -236,8 +236,7 @@
 #undef Y_
 #undef about_
 #undef about_back
-#undef about_qr
-#undef about_t
+#undef about_n
 #undef abs_
 #undef acc
 #undef act_kind
@@ -637,6 +636,7 @@
 #undef wat
 #undef water
 #undef woke
+#undef words
 #undef wround
 #undef ws
 #undef ws_at

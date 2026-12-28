@@ -19,9 +19,9 @@ uint8_t host_on, host_wants, host_cpu;                         /* the host's: US
 uint8_t ui_view;                                               /* the site's: UV_ in ui.h; the FM-1's is UV_PANEL */
 float ui_prog; uint8_t ui_fail;
 static int page, ln, ws, zs, os, vs, keys_at;                  /* the page; POND: LINE's knobs; the wake, yuzu, output and voice in hand; the keys' first column */
-static float home_t, show_t, msg_t, boot_t, idle_t, about_t;
+static float home_t, show_t, msg_t, boot_t, idle_t;
 static uint8_t menu_, row_, home_on, about_back, rest_; static float hold_t, alone_;   /* the settings, their row; HOME held; ABOUT was opened from them */
-static uint8_t about_qr;                                /* ABOUT: the manual's code in place of the mark */
+static uint8_t about_n;                                 /* ABOUT: 0 the build and who made it, 1 the manual's code, 2 the mark */
 static const char *msg;
 static uint8_t octu_, help_; static float octu_t;         /* OCT+ held (help.c): the card, 0 the page's; how long */
 static uint32_t hk_, hb_;                               /* the keys and buttons pressed while it was: letting them go is nothing either */
@@ -316,7 +316,7 @@ void ui_enc(int e, int d)
     if (rested()) return;
     if (octu_) { if (e >= 0 && e < K_COUNT) help_ = (uint8_t)(1 + e); return; }
     if (menu_) { menu_enc(e, d); return; }
-    if (page == PG_ABOUT && e == K_1) { about_qr = d > 0; return; }   /* right: the manual's code; left: the mark */
+    if (page == PG_ABOUT && e == K_1) { about_n = (uint8_t)lim(about_n + (d > 0 ? 1 : -1), 0, 2); return; }   /* right: the manual's code, then the mark; left: back */
     woke();
     d = lim(d, -21, 21);
     if (e == K_SELECT && !save_on) { page_to(lim(page_at() + d, 0, H_PAGES - 1)); return; }   /* the pages, in order */
@@ -481,14 +481,7 @@ static void panel(void)
     case PG_OUT: dials(); out_pic(); head(ONM[os], 0); foot(2, 0); break;
     case PG_CLOCK: pond_view(49, 109, 1); dials(); head("CLOCK", 0); foot(2, 1); break;
     default:
-        if (about_qr) { qr_view(); break; }
-        mark();
-        if (about_t > 2.5f) {
-            const char *n = num(host_cpu);
-            fill(0, 90, 120, 30, 0); fill(0, 91, 120, 1, 1); text("KNOB 1 > MANUAL", 2, 94, 1);
-            text("CARPINCHO", 2, 103, 1); text(CP_BUILD, 120 - tw(CP_BUILD), 103, 2); text("THEO DAINIS", 2, 112, 2);
-            text("%", 115, 112, 2); text(n, 114 - tw(n), 112, 2); text("LOAD", 73, 112, 2);
-        }
+        if (about_n == 1) qr_view(); else if (about_n) mark(); else words();
     }
 }
 static void lights(void)
@@ -593,7 +586,6 @@ void ui_draw(void)
     W = ui_view == UV_WIDE ? 240 : 120;
 #endif
     for (i = 0; i < FB_N; i++) fb[i] = 0;
-    if (page == PG_ABOUT) about_t += 1.f / 30.f;
     alone_ = menu_ || save_on || home_on || boot_t > 0 || L.rec ? 0 : alone_ + 1.f / 30.f;
     if (Own.idle && alone_ > 60.f && !rest_ && page_at()) { rest_ = (uint8_t)(page == PG_POND ? 2 : page + 2); page = PG_POND; ln = 0; show_t = 0; }   /* IDLE: the pond */
     idle_t = page == PG_POND && !menu_ && !playing && !L.wake ? idle_t + 1.f / 30.f : 0;

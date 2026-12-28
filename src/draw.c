@@ -316,14 +316,25 @@ static void legs(int y, float q)                               /* the waterline 
 static void three(int x, int y) { int i; for (i = 0; i < 3; i++) spr(S_BIRD, x + i * 8, y + (i == 0), 0, vi(i)); }
 #endif
 static int mark_at(int x, int y) { return MARK[(y * 120 + x) >> 2] >> (6 - 2 * (x & 3)) & 3; }
-/* ABOUT's second picture: the code that opens the manual, dark on light, night or day: six pixels a module, four modules clear round it */
+/* ABOUT's second picture: the code that opens the manual, dark on light, night or day: six pixels a module, four modules clear round it, the way on under it */
 static void qr_view(void)
 {
     const int day = P.day, light = day ? 0 : 1, dark = day ? 1 : 0; int x, y;
-    text("MANUAL", 2, 1, 1);
-    fill(4, 9, 3 * ABOUT_QR_N + 24, 3 * ABOUT_QR_N + 24, light);
+    fill(0, 0, 120, 120, light);
     for (y = 0; y < ABOUT_QR_N; y++) for (x = 0; x < ABOUT_QR_N; x++)
-        if (ABOUT_QR[y] >> (ABOUT_QR_N - 1 - x) & 1u) fill(16 + 3 * x, 21 + 3 * y, 3, 3, dark);
+        if (ABOUT_QR[y] >> (ABOUT_QR_N - 1 - x) & 1u) fill(16 + 3 * x, 12 + 3 * y, 3, 3, dark);
+    text("KNOB 1 > THE MARK", 60 - tw("KNOB 1 > THE MARK") / 2, 112, dark);
+}
+/* its first: the build, the load, and who made it */
+static const char *num(int v);
+static void words(void)
+{
+    static const char *const BY[] = {"BY THEO DAINIS", "ON TESSERA'S", "PLATFORM, FROM", "MELODEE, FELUCCA"}; int i;
+    text("CARPINCHO", 60 - tw("CARPINCHO") / 2, 14, 1); text(CP_BUILD, 60 - tw(CP_BUILD) / 2, 28, 2);
+    if (host_cpu) { const char *n = num(host_cpu); const int x = 60 - (tw(n) + 36) / 2; text("LOAD", x, 39, 2); text(n, x + 30, 39, 2); text("%", x + 31 + tw(n), 39, 2); }
+    for (i = 0; i < 120; i += 2) px(i, 53, 2);
+    for (i = 0; i < 4; i++) text(BY[i], 60 - tw(BY[i]) / 2, 60 + 10 * i, i ? 2 : 1);
+    text("GPL-3.0", 60 - tw("GPL-3.0") / 2, 100, 2); text("KNOB 1 > MANUAL", 60 - tw("KNOB 1 > MANUAL") / 2, 112, 2);
 }
 static void mark(void) { int x, y; for (y = 0; y < 120; y++) for (x = 0; x < 120; x++) px(x, y, mark_at(x, y)); }
 /* power on, 3.6 s at most: it swims in, stands up out of the water, three birds land, and the name */
