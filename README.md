@@ -30,7 +30,9 @@ the others'. Carpincho asks before it writes over what isn't its own.
 | `src/synth.c` | the voices, the echo, the reverb, DIVE |
 | `src/out.c`, `src/run.c` | FM-1, MIDI, crow, Just Friends, W/; PLAY and the clock (after Insular's) |
 | `src/ui.c`, `src/draw.c` | the panel; the pictures |
-| `app/app.c` | the FM-1: Tessera's `app_*` hooks |
+| `src/setup.c`, `own.h`, `wires.c`, `menu.c` | the settings, HOME held; MIDI + CROW, MONITOR; crow's inputs. The same files as Insular's and Ferric's, but `menu.c`, its own rows |
+| `src/keep.c` | what SAVE keeps |
+| `app/app.c`, `app/device.c` | the FM-1: Tessera's `app_*` hooks; knob acceleration, lights, screen off, battery (the same in the four panel firmwares) |
 | `src/web.c`, `docs/`, `web/` | the browser and the site |
 
 The audio owns the engine and all output. The panel asks through `run_cmd`.

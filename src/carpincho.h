@@ -44,6 +44,10 @@ extern volatile live_t L;
 extern volatile uint8_t mv[MV_COUNT];                          /* the moves, on or off */
 extern ev_t evq[32]; extern volatile uint32_t evw;             /* what sounded, for the screen's rings */
 extern const uint8_t SCALE[NSCALE][13], RATE16[NRATE];
+#define SC_USER NSCALE                                         /* P.scale past the table: your own */
+#define NSCALES (NSCALE + 1)
+void scale_user(uint32_t bits);                                /* from the main loop */
+const uint8_t *scale_(void);                                   /* the one in use: how many notes, then them */
 /* engine.c: from the audio */
 void eng_boot(void);
 void eng_step(note_fn out);                                    /* a 16th begins */

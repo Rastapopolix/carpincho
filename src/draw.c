@@ -154,7 +154,7 @@ static void ring(float cx, float cy, float k, int v, int top, int bot)
     }
 }
 static void rings(int top, int bot) { int i; for (i = 0; i < 9; i++) if (rg[i].on) ring(rg[i].x, rg[i].y, rg[i].r, rg[i].v, top, bot); }
-static int notes_n(void) { return SCALE[P.scale % NSCALE][0]; }
+static int notes_n(void) { return scale_()[0]; }
 static float lean(float x)                                     /* a reed: back as the coast goes by, aside as it swims close */
 {
     float l = -cam_ * 0.6f, d = x - sw_[0].x;

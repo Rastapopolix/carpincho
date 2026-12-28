@@ -1,54 +1,47 @@
 /* SPDX-License-Identifier: GPL-3.0-only
- * The settings: HOME held, Tessera's list, as Achuma's: what is set once and left alone. KNOB 1, SELECT or PRESETS a row, KNOB 2 its value, OCT+ the
- * next value or in, OCT- back, SAVE tapped keeps them, with the pond. Part of ui.c's unit. To add a row: an M_ in ui.c, its line in ROW, row_value, row_set. */
-static const struct { const char *name, *a, *b; } ROW[ROWS] = {
-    {"COLOR", "ONE INK, OR A COLOR", "A BIRD. SAVE + OCT+"}, {"DAY OR NIGHT", "ON PAPER, OR ON", "BLACK. SAVE + GLO"}, {"USB HOST", "RUNS CROW, MIDI GEAR", 0},
-    {"MIDI CLOCK OUT", "SENDS CLOCK, START", "AND STOP"}, {"CROW CLOCK OUT", "A PULSE EACH 16TH", "ON THAT OUTPUT"}, {"CROW IN 1", "A PULSE THERE IS", "THE CLOCK"},
-    {"ABOUT", "WHO MADE IT, THE", "BUILD, THE MANUAL"}};
-static const char *row_value(int i)
-{
-    static const char *const CK[5] = {"OFF", "OUT 1", "OUT 2", "OUT 3", "OUT 4"};
-    switch (i) {
-    case M_COLOR: return ink_name();
-    case M_DAY: return P.day ? "DAY" : "NIGHT";
-    case M_HOST: return host_on ? "ON" : host_wants ? "..." : "OFF";
-    case M_MCLK: return P.mclk ? "ON" : "OFF";
-    case M_CCLK: return CK[P.cclk % 5];
-    case M_IN1: return P.cin ? "CLOCK" : "OFF";
-    default: return ">";
-    }
-}
+ * The settings: Carpincho's own rows, for setup.c's list. SAVE tapped keeps them, with the pond. Part of ui.c's unit. */
+static const uint8_t SU_A[] = {SU_COLOR, SU_DAY, SU_ACCEL, SU_LIGHTS, SU_DARK, SU_IDLE, SU_BATT, SU_WIRES, SU_MON, SU_ABOUT},
+    SU_B[] = {SU_HOST, SU_MCLK, SU_KIN, SU_KCH, SU_CCLK, SU_GLIDE, SU_ZERO, SU_IN1, SU_IN2};
+#define SU_NB 9
+#define SU_COLORS "ONE INK, OR A COLOR A BIRD. ALSO SAVE + OCT+."
+#define SU_PICTURE "POND"
+#define SU_SEL 7
+#define SU_INV(s) inv(s, 1, 1, 1)
+#define su_foot kp_foot
+#define su_host(y) ((void)(y))
 static void about_(int back) { page = PG_ABOUT; about_t = 0; about_qr = 0; about_back = (uint8_t)back; }
-static void row_set(int d)                                     /* d 0: OCT+, the next one round */
+static const char *su_value(int r)
 {
-    if (row_ == M_ABOUT) { if (d >= 0) { menu_ = 0; about_(1); } return; }
-    if (row_ == M_HOST) { host_wants = d ? d > 0 : !host_wants; return; }
-    change(0xC000u + row_);
-    switch (row_) {
-    case M_COLOR: ink_step(d ? d > 0 ? 1 : -1 : 1); break;
-    case M_DAY: P.day = d ? d > 0 : !P.day; break;
-    case M_MCLK: P.mclk = d ? d > 0 : !P.mclk; break;
-    case M_CCLK: P.cclk = (uint8_t)(d ? lim(P.cclk + (d > 0 ? 1 : -1), 0, 4) : (P.cclk + 1) % 5); break;
-    default: P.cin = d ? d > 0 : !P.cin; break;
+    static const char *const CK[5] = {"OFF", "OUT 1", "OUT 2", "OUT 3", "OUT 4"}, *const INN[IN_COUNT] = {"OFF", "CLOCK", "KEY", "RESET"};
+    switch (r) {
+    case SU_COLOR: return ink_name();
+    case SU_DAY: return P.day ? "DAY" : "NIGHT";
+    case SU_MCLK: return P.mclk ? "ON" : "OFF";
+    case SU_CCLK: return CK[P.cclk % 5];
+    case SU_IN1: return INN[P.cin % IN_COUNT];
+    default: return 0;
     }
 }
-static void menu_enc(int e, int d)
+static uint8_t su_to(int v, int d, int lo, int hi);
+static int su_change(int r, int d)                             /* (each a step of undo) */
 {
-    if (e == K_1 || e == K_SELECT || e == K_PRESETS) row_ = (uint8_t)lim(row_ + (d > 0 ? 1 : -1), 0, ROWS - 1);
-    else if (e == K_2) row_set(d);
-}
-static void menu_view(void)
-{
-    int i;
-    if (msg_t > 0) inv(msg, 1, 1, 1); else text("SETTINGS", 1, 1, 1);
-    fill(0, 9, 120, 1, 1);
-    for (i = 0; i < ROWS; i++) {
-        const char *v = row_value(i); const int y = 11 + 10 * i, on = i == row_;
-        if (on) fill(0, y, 120, 9, 7);
-        text(ROW[i].name, 2, y + 1, on ? 0 : 1); text(v, 118 - tw(v), y + 1, on ? 0 : 2);
+    if (r == SU_ABOUT) { if (d >= 0) { menu_ = 0; about_(1); } return 1; }
+    if (r != SU_COLOR && r != SU_DAY && r != SU_MCLK && r != SU_CCLK && r != SU_IN1) return 0;
+    change(0xC000u + (uint32_t)r);
+    switch (r) {
+    case SU_COLOR: ink_step(d ? d : 1); break;
+    case SU_DAY: P.day = su_to(P.day, d, 0, 1); break;
+    case SU_MCLK: P.mclk = su_to(P.mclk, d, 0, 1); break;
+    case SU_CCLK: P.cclk = su_to(P.cclk, d, 0, 4); break;
+    default: P.cin = su_to(P.cin, d, 0, IN_COUNT - 1); break;
     }
-    dash(83);
-    text(ROW[row_].a, 1, 87, 1);
-    text(row_ != M_HOST ? ROW[row_].b : crow_here ? "CROW IS CONNECTED" : host_on ? "NO CROW FOUND" : "OFF AT POWER-ON", 1, 97, 1);
-    fill(0, 109, 120, 1, 1); text(kp_foot(), 1, 112, 2);
+    return 1;
 }
+static int su_outs(int o, char *b)                             /* a bird's number, Y you, C the clock */
+{
+    int i, n = P.cclk == o + 1;
+    if (n) { b[0] = 'C'; b[1] = 'K'; b[2] = 0; }
+    for (i = 0; i < 4; i++) if (P.o[i].out == O_CROW && (P.o[i].och >= CR_T1 ? P.o[i].och - CR_T1 == o : (P.o[i].och & 1) == o >> 1)) { n++; b[0] = i < 3 ? 'B' : 'Y'; b[1] = i < 3 ? (char)('1' + i) : 0; b[2] = 0; }
+    return n > 1;
+}
+#include "setup.c"
