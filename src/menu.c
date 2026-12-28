@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * The settings: HOME held, Tessera's list, as Achuma's: what is set once and left alone. KNOB 1, SELECT or PRESETS a row, KNOB 2 its value, OCT+ the
- * next value or in, OCT- back. Part of ui.c's unit. To add a row: an M_ in ui.c, its line in ROW, row_value, row_set. */
+ * next value or in, OCT- back, SAVE tapped keeps them, with the pond. Part of ui.c's unit. To add a row: an M_ in ui.c, its line in ROW, row_value, row_set. */
 static const struct { const char *name, *a, *b; } ROW[ROWS] = {
     {"COLOR", "ONE INK, OR A COLOR", "A BIRD. SAVE + OCT+"}, {"DAY OR NIGHT", "ON PAPER, OR ON", "BLACK. SAVE + GLO"}, {"USB HOST", "RUNS CROW, MIDI GEAR", 0},
     {"MIDI CLOCK OUT", "SENDS CLOCK, START", "AND STOP"}, {"CROW CLOCK OUT", "A PULSE EACH 16TH", "ON THAT OUTPUT"}, {"CROW IN 1", "A PULSE THERE IS", "THE CLOCK"},
@@ -50,5 +50,5 @@ static void menu_view(void)
     dash(83);
     text(ROW[row_].a, 1, 87, 1);
     text(row_ != M_HOST ? ROW[row_].b : crow_here ? "CROW IS CONNECTED" : host_on ? "NO CROW FOUND" : "OFF AT POWER-ON", 1, 97, 1);
-    fill(0, 109, 120, 1, 1); text("NOTHING IS SAVED YET", 1, 112, 2);
+    fill(0, 109, 120, 1, 1); text(kp_foot(), 1, 112, 2);
 }

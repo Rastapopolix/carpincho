@@ -10,6 +10,12 @@ static uint32_t mq[64], mw; static uint8_t cb[256];
 void *memset(void *d, int c, __SIZE_TYPE__ n) { uint8_t *p = d; while (n--) *p++ = (uint8_t)c; return d; }
 void *memcpy(void *d, const void *s, __SIZE_TYPE__ n) { uint8_t *p = d; const uint8_t *q = s; while (n--) *p++ = *q++; return d; }
 void host_midi(uint32_t p) { if (mw < 64u) mq[mw++] = p; }
+/* the FM-1's flash sector, here: the page fills it before boot and keeps it when saved() moves on */
+static uint8_t sector[4096]; static uint32_t saves;
+int kp_read(uint8_t *b, uint32_t n) { uint32_t i; for (i = 0; i < n; i++) b[i] = sector[i]; return 1; }
+int kp_write(const uint8_t *b, uint32_t n) { uint32_t i; for (i = 0; i < n; i++) sector[i] = b[i]; saves++; return 1; }
+X(store) uint8_t *store(void) { return sector; }
+X(saved) uint32_t saved(void) { return saves; }
 X(rate) void rate_(float r) { syn_boot(r, mem, sizeof mem); run_boot(r); }
 X(stir) void stir_(uint32_t t) { ui_stir(t); }
 X(boot) void boot(float r) { rate_(r); eng_boot(); out_boot(); crow_here = 1; ui_boot(); }

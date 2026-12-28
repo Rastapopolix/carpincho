@@ -8,6 +8,7 @@ R = pathlib.Path(__file__).resolve().parents[1]; B = R / "build"; (B / "shots").
 C = r'''
 #include "out.h"
 #include "ui.h"
+#include "../tests/flash.h"
 #include <stdio.h>
 static int16_t mem[SYN_MEM / 2]; void host_midi(uint32_t p) { (void)p; }
 static int fr, day;                                     /* day: a second run, the same by day, in sepia */

@@ -2,6 +2,7 @@
  * The far shore: the same places as Tessera's LANDSCAPE, and what moves it. The sums are of Tessera's own land_place and
  * land_sky (firmware/src/ui_land.c, develop 2026-12-26), compiled as they are: each shore's thing, where it stands, 120 heights. */
 #include "ui.c"
+#include "flash.h"
 #include <stdio.h>
 #include <string.h>
 void host_midi(uint32_t p) { (void)p; }

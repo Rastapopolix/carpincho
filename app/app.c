@@ -3,7 +3,7 @@
  *   python3 tessera/tools/build.py --app .
  * After Insular's and Soft Wax's app.c. The platform keeps the boot, USB and TRS MIDI, the audio interrupt, the USB host and the
  * update entry; this file defines the app_* hooks and hands the panel and the screen to src/, the same code as the
- * browser's. Nothing is written to flash: a pond is gone at power-off (this version). */
+ * browser's. It writes one flash sector, KP_AT, for what is yours (src/keep.c), and only when SAVE is tapped. */
 #include "build_options.h"
 #ifndef MELODEE_CACHE_RAM
 #define MELODEE_CACHE_RAM 0
@@ -27,6 +27,10 @@
 #ifndef MELODEE_VERSION
 #define MELODEE_VERSION "v0.1-dev"
 #endif
+/* what is kept: one flash sector (src/keep.c). Reel, Tessera MIDI, Achuma, Insular and Ferric keep theirs there too, and each overwrites the
+ * others'. The driver may write there and where an update is staged, nowhere else */
+#define KP_AT 0xF9000u
+#define FL_RANGE_OK(off, n) (FL_IN(off, n, KP_AT, KP_AT + 0x1000u) || FL_IN(off, n, FL_OTA_LO, FL_OTA_HI))
 #define APP_USB_BCD 0x0801                       /* (its own: Soft Wax 0x0409, Reel 0x0501, Rinse 0x0601, Insular 0x0701) */
 #define APP_USB_STR2 {30, 3, 'C', 0, 'a', 0, 'r', 0, 'p', 0, 'i', 0, 'n', 0, 'c', 0, 'h', 0, 'o', 0, ' ', 0, 'F', 0, 'M', 0, '-', 0, '1', 0}
 #define APP_USB_STR3 {26, 3, 'C', 0, 'a', 0, 'r', 0, 'p', 0, 'i', 0, 'n', 0, 'c', 0, 'h', 0, 'o', 0, ' ', 0, 'I', 0, 'n', 0}
@@ -228,7 +232,24 @@ static uint32_t app_audio_done(uint32_t all)
 #include "storage_hw.c"
 #include "ota.c"
 #include "ota_hw.c"
-static void app_boot_storage(void)                      /* only what an interrupted update left; no settings */
+int kp_read(uint8_t *b, uint32_t n) { return flash_ok && !st_read(KP_AT, b, n); }
+int kp_write(const uint8_t *b, uint32_t n)         /* erased (the sound stops, 0.05 - 0.3 s), written, read back; twice at most */
+{
+    uint8_t r[128];
+    uint32_t tries, i, j;
+    for (tries = 0; flash_ok && tries < 2u; tries++) {
+        fm1_wdt_feed();
+        if (st_erase(KP_AT) || st_prog(KP_AT, b, n)) continue;
+        for (i = 0; i < n; i += sizeof r) {
+            if (st_read(KP_AT + i, r, sizeof r)) break;
+            for (j = 0; j < sizeof r && r[j] == b[i + j]; j++) {}
+            if (j < sizeof r) break;
+        }
+        if (i >= n) return 1;
+    }
+    return 0;
+}
+static void app_boot_storage(void)                      /* what an interrupted update left (what is kept: ui_boot) */
 {
     uint32_t f = irq_save(), jid = FL_FAR(fl_jedec_ram)();
     flash_ok = jid == 0x856014u || jid == 0xB36014u;

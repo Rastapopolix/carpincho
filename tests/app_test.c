@@ -4,8 +4,9 @@
 #include <sys/mman.h>
 enum { CTL_ = sizeof cpa_l / sizeof *cpa_l, MQ_ = sizeof midi_out_q / sizeof *midi_out_q };
 static unsigned char chip[1 << 20]; static unsigned writes; unsigned sim_room = 100000;
-int sim_erase(unsigned o) { (void)o; writes++; return 0; }
-int sim_prog(unsigned o, const unsigned char *s, unsigned n) { (void)o; (void)s; (void)n; writes++; return 0; }
+static unsigned outside;
+int sim_erase(unsigned o) { writes++; if (o != 0xF9000u) { outside++; return 0; } memset(chip + o, 255, 4096); return 0; }
+int sim_prog(unsigned o, const unsigned char *s, unsigned n) { unsigned i; writes++; if (o < 0xF9000u || o + n > 0xFA000u) { outside++; return 0; } for (i = 0; i < n; i++) chip[o + i] &= s[i]; return 0; }
 int sim_read(unsigned o, unsigned char *d, unsigned n) { unsigned i; for (i = 0; i < n; i++) d[i] = chip[(o + i) & 0xFFFFF]; return 0; }
 static unsigned short scr[240 * 240]; static unsigned blits;
 void sim_blit(unsigned x, unsigned y, unsigned w, unsigned h, const unsigned short *px)
@@ -32,7 +33,7 @@ int main(void)
     /* the chip's registers: plain memory at their addresses, the SPI always done */
     if (mmap((void *)0x10000, 0x200000, 3, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED, -1, 0) == MAP_FAILED) { puts("no low memory"); return 1; }
     memset((void *)0x10000, 0xFF, 0x200000);
-    app_boot_settings(); app_boot_state();
+    memset(chip, 255, sizeof chip); app_boot_settings(); app_boot_storage(); app_boot_state();
     ok("the identity is Carpincho's", !strcmp(MELODEE_ID, "FM-1_227"));
     for (i = 0; i < 60; i++) app_frame(fm1_ms += 34);
     for (i = 0; i < 240 * 240; i++) { unsigned c = swap16(scr[i]); if (c == cp_ui_pal(1)) lit++; else if (c && c != cp_ui_pal(2) && c != cp_ui_pal(3)) other++; }
@@ -56,6 +57,9 @@ int main(void)
     hold(8); for (i = 0; i < 14; i++) app_frame(fm1_ms += 34); let(8); ok("HOME held: the settings", cp_menu_ == 1); enc(2, 1); enc(2, 1); enc(3, 1); app_usb_host(); btn(8); ok("  USB HOST asks the platform for the port", uh.want == 1);
     uh_crow = 1; btn(4); enc(2, 2); audio(60); crow_read(); btn(12); audio(60); crow_read(); printf("     %s", got); ok("bird 1 to Just Friends through crow", strstr(got, "ii.jf.play_voice(") != 0); btn(12); audio(20);
     { static const char EG[] = "^^change(1,1)\n\r"; crow_in((const uint8_t *)EG, 15); ok("crow's input read", cp_edges == 1); }
-    app_quiet(); ok("nothing written to flash", writes == 0);
+    app_quiet(); ok("nothing written to flash without SAVE", writes == 0);
+    audio(200); btn(8); cp_P.bpm = 151; btn(9); for (i = 0; i < 80; i++) app_frame(fm1_ms += 34); ok("SAVE tapped: written, in its own sector alone", writes > 1 && !outside && !memcmp(chip + 0xF9000, "CAR1", 4) && chip[0xF9FFF] == 255);
+    cp_P.bpm = 60; app_boot_state(); ok("  power-on: it is back", cp_P.bpm == 151);
+    ok("the driver refuses the sectors beside it", st_erase(0xF8000u) && st_erase(0xFA000u) && !outside);
     printf(bad ? "FAILED\n" : "all passed\n"); return bad;
 }

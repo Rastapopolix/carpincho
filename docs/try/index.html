@@ -38,7 +38,7 @@ WHITE.forEach((k, i) => { key[k] = "SWIM TO " + (i + 1); }); BLACK.forEach((k, i
 let x, poke = () => {}, level = () => {};
 const fm = fm1($("fm"), {
   screen: "The FM-1's screen. Point at the pond, or use the arrow keys, to steer the carpincho.", hint: "Point at the pond to steer",
-  names: { btn: ["WATER", "HARMONY", "OUTPUTS", "YUZU HERE", "VOICE", "CLOCK", "POND", "SELECT PICKS THE POND, OCT- UNDOES", "YUZU", "WAKES", "", "A WAKE"], key, knob: ["THE PAGES", "NEAR AND FAR", "ACROSS"] },
+  names: { btn: ["WATER", "HARMONY", "OUTPUTS", "YUZU HERE", "VOICE", "CLOCK", "POND", "TAPPED: KEEPS IT. HELD: SELECT PICKS THE POND, OCT- UNDOES", "YUZU", "WAKES", "", "A WAKE"], key, knob: ["THE PAGES", "NEAR AND FAR", "ACROSS"] },
   start: () => poke(), button: (b, d) => { poke(); x.btn(b, d); }, key: (k, d) => { poke(); x.key(k, d); }, turn: (i, d) => { poke(); x.enc(i, d); },
   master: (v) => level(v),
 });
@@ -46,7 +46,11 @@ fm.canvas.id = "cv"; fm.canvas.className = "pix"; fm.canvas.tabIndex = 0; fm.can
 WebAssembly.instantiate(await load(), {}).then(({ exports }) => {
   x = exports;
   const cv = $("cv"), paint = painter(x, cv);
-  x.stir(crypto.getRandomValues(new Uint32Array(1))[0]); x.boot(44100); look(x); addEventListener("themechange", () => look(x));
+  x.stir(crypto.getRandomValues(new Uint32Array(1))[0]); const KEPT = "carpincho-kept-1", store = () => new Uint8Array(x.memory.buffer, x.store(), 1024);   /* what SAVE keeps: in this browser */
+  try { const k = localStorage.getItem(KEPT); if (k) store().set(Uint8Array.from(atob(k), (c) => c.charCodeAt(0)).subarray(0, 1024)); } catch (_) {}
+  x.boot(44100); let kept = x.saved();
+  setInterval(() => { if (x.saved() === kept) return; kept = x.saved(); try { localStorage.setItem(KEPT, btoa(String.fromCharCode(...store()))); } catch (_) {} }, 500);
+  look(x); addEventListener("themechange", () => look(x));
   let ac, gain, vol = 0.8, heard = 0;
   const wake = () => {
     if (!ac) { const A = window.AudioContext || window.webkitAudioContext; if (!A) return;
