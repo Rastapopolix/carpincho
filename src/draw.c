@@ -334,7 +334,7 @@ static void words(void)
     if (host_cpu) { const char *n = num(host_cpu); const int x = 60 - (tw(n) + 36) / 2; text("LOAD", x, 39, 2); text(n, x + 30, 39, 2); text("%", x + 31 + tw(n), 39, 2); }
     for (i = 0; i < 120; i += 2) px(i, 53, 2);
     for (i = 0; i < 4; i++) text(BY[i], 60 - tw(BY[i]) / 2, 60 + 10 * i, i ? 2 : 1);
-    text("GPL-3.0", 60 - tw("GPL-3.0") / 2, 100, 2); text("KNOB 1 > MANUAL", 60 - tw("KNOB 1 > MANUAL") / 2, 112, 2);
+    text("GPL-3.0", 60 - tw("GPL-3.0") / 2, 100, 2); { const char *t = host_on ? "KNOB 1 > USB HOST" : "KNOB 1 > MANUAL"; text(t, 60 - tw(t) / 2, 112, 2); }
 }
 static void mark(void) { int x, y; for (y = 0; y < 120; y++) for (x = 0; x < 120; x++) px(x, y, mark_at(x, y)); }
 /* power on, 3.6 s at most: it swims in, stands up out of the water, three birds land, and the name */

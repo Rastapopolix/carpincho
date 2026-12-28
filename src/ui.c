@@ -316,7 +316,8 @@ void ui_enc(int e, int d)
     if (rested()) return;
     if (octu_) { if (e >= 0 && e < K_COUNT) help_ = (uint8_t)(1 + e); return; }
     if (menu_) { menu_enc(e, d); return; }
-    if (page == PG_ABOUT && e == K_1) { about_n = (uint8_t)lim(about_n + (d > 0 ? 1 : -1), 0, 2); return; }   /* right: the manual's code, then the mark; left: back */
+    if (page == PG_ABOUT && about_n == 3 && e == K_2) { host_turn(d > 0 ? 1 : -1); return; }
+    if (page == PG_ABOUT && e == K_1) { about_n = about_to(about_n, d); return; }   /* right: the manual's code, then the mark; left: back */
     woke();
     d = lim(d, -21, 21);
     if (e == K_SELECT && !save_on) { page_to(lim(page_at() + d, 0, H_PAGES - 1)); return; }   /* the pages, in order */
@@ -481,7 +482,7 @@ static void panel(void)
     case PG_OUT: dials(); out_pic(); head(ONM[os], 0); foot(2, 0); break;
     case PG_CLOCK: pond_view(49, 109, 1); dials(); head("CLOCK", 0); foot(2, 1); break;
     default:
-        if (about_n == 1) qr_view(); else if (about_n) mark(); else words();
+        if (about_n == 3) usb_view(); else if (about_n == 1) qr_view(); else if (about_n) mark(); else words();
     }
 }
 static void lights(void)
@@ -580,6 +581,9 @@ void ui_draw(void)
 {
     int i;
     move();
+    if (host_on) hw_.crow = crow_here != 0;
+    { const char *q = host_news(host_on); if (q) say(q); }                /* the USB port, as a host: what came or went */
+    if (about_n == 3 && !host_on) about_n = 0;
     if (!bot_) { top_ = 60; bot_ = 92; }
     heard();
 #ifdef CP_WIDE
