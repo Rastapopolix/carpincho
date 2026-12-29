@@ -25,6 +25,7 @@ enum { C_PLAY = 0x100, C_NUDGE = 0x1000, C_TO = 0x2000, C_WAKE = 0x3000, C_REC =
 /* C_NUDGE | (dx + 32) << 6 | (dy + 32); C_TO | x << 6 | y, 63 for "as it is"; C_WAKE, C_REC | slot */
 void run_cmd(uint32_t c);                                      /* from the main loop */
 void run_boot(float sr);
+float run_rate(void);                                          /* the rate run_boot was given */
 void run_block(uint32_t frames);                               /* from the audio: the steps and notes due */
 void run_pulse_in(uint32_t ms);                                /* a MIDI clock pulse in */
 void run_start_in(int rewind), run_stop_in(void);

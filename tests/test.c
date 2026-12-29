@@ -180,5 +180,8 @@ int main(void)
       }
       ok("400000 random moves: the sound stays whole", !nan && pk > .05f); ok("  and the picture", !off); printf("     peak %.2f, pond_t %zu B\n", pk, sizeof(pond_t)); }
     kept_test();
+    /* another host's rate (Andamento: 48 kHz): a step's length in ms the same */
+    run_boot(48000); P.bpm = 60; run_block(32); ok("48 kHz: a 16th at 60 BPM is still 250 ms", out_step_ms() == 250u);
+    run_boot(44100); P.bpm = 60; run_block(32); ok("  and at 44.1 kHz", out_step_ms() == 250u);
     puts(bad ? "FAILED" : "all passed"); return bad;
 }

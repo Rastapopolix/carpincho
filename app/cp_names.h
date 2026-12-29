@@ -483,6 +483,7 @@
 #define run_heard cp_run_heard
 #define run_phase cp_run_phase
 #define run_pulse_in cp_run_pulse_in
+#define run_rate cp_run_rate
 #define run_start_in cp_run_start_in
 #define run_step_frames cp_run_step_frames
 #define run_stop_in cp_run_stop_in
