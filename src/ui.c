@@ -69,7 +69,7 @@ void ui_pond(int n)                                            /* a pond, its co
     P.ver = 1; P.home = (uint8_t)(n % NPOND);
     P.bpm = s->bpm; P.root = s->root; P.scale = s->scale; P.stack = s->stack; P.lead = 1; P.how = s->how; P.rate = s->rate; P.twin = s->twin; P.dive = 0; P.order = OR_BIRDS; P.octs = 1;
     P.echo = s->echo; P.time = s->time; P.fdbk = s->fdbk; P.rvrb = s->rvrb;
-    P.tone[0] = s->tb; P.ratio[0] = s->rb; P.atk[0] = s->ab; P.dec[0] = s->db; P.tone[1] = s->ty; P.ratio[1] = s->ry; P.atk[1] = s->ay; P.dec[1] = s->dy;
+    P.tone[0] = s->tb; P.ratio[0] = s->rb; P.atk[0] = s->ab; P.dec[0] = s->db; P.tone[1] = s->ty; P.ratio[1] = s->ry; P.atk[1] = s->ay; P.dec[1] = s->dy; P.snd[0] = P.snd[1] = SD_FM;
     for (i = 0; i < 4; i++) P.on[i] = 1;
     for (i = 0; i < NYZ; i++) if (i < 3) P.z[i] = s->z[i]; else { P.z[i].on = 0; P.z[i].by = 12; P.z[i].note = 14; P.z[i].vel = 96; P.z[i].key = P.z[i].goes = 0; }
     if (n % NPOND == NPOND - 1) for (i = 0; i < NWK; i++) wake_init(&P.w[i], 0);
@@ -91,11 +91,13 @@ static void kp_say(const char *s) { say(s); }
 #include "keep.c"
 static const uint8_t OLO[O_COUNT] = {0, 1, 0, 0, 0}, OHI[O_COUNT] = {0, 16, CR_COUNT - 1, 6, 4};   /* an output's channels */
 #define AT(f) (uint8_t)__builtin_offsetof(pond_t, f)
+typedef char at_fits[__builtin_offsetof(pond_t, o) < 256u ? 1 : -1];   /* (a byte is all AT has: what KSET keeps comes before the outputs) */
 static const struct { uint8_t at, lo, hi; } KSET[] = {         /* part 1, a byte each. FIXED: only add at the end */
     {AT(home), 0, NPOND - 1}, {AT(bpm), 40, 220}, {AT(root), 0, 11}, {AT(scale), 0, NSCALES - 1}, {AT(stack), 0, NSTACK - 1}, {AT(lead), 0, 1}, {AT(how), 0, H_COUNT - 1}, {AT(rate), 0, NRATE - 1},
     {AT(twin), 0, TW_COUNT - 1}, {AT(dive), 0, 100}, {AT(order), 0, OR_COUNT - 1}, {AT(octs), 1, 2}, {AT(on), 0, 1}, {AT(on) + 1, 0, 1}, {AT(on) + 2, 0, 1}, {AT(on) + 3, 0, 1},
     {AT(echo), 0, 100}, {AT(time), 0, NTIME - 1}, {AT(fdbk), 0, 100}, {AT(rvrb), 0, 100}, {AT(tone), 0, 100}, {AT(tone) + 1, 0, 100}, {AT(ratio), 0, NRATIO - 1}, {AT(ratio) + 1, 0, NRATIO - 1},
-    {AT(atk), 0, 100}, {AT(atk) + 1, 0, 100}, {AT(dec), 0, 100}, {AT(dec) + 1, 0, 100}, {AT(ink), 0, NINK - 1}, {AT(day), 0, 1}, {AT(mclk), 0, 1}, {AT(cclk), 0, 4}, {AT(cin), 0, IN_COUNT - 1}};
+    {AT(atk), 0, 100}, {AT(atk) + 1, 0, 100}, {AT(dec), 0, 100}, {AT(dec) + 1, 0, 100}, {AT(ink), 0, NINK - 1}, {AT(day), 0, 1}, {AT(mclk), 0, 1}, {AT(cclk), 0, 4}, {AT(cin), 0, IN_COUNT - 1},
+    {AT(snd), 0, SD_COUNT - 1}, {AT(snd) + 1, 0, SD_COUNT - 1}};
 enum { KP_SET = 1, KP_OUTS, KP_YUZU, KP_WAKE, KP_OWN };
 static void own_out(uint8_t *b), own_in(const uint8_t *b, uint32_t n);   /* setup.c */
 static void kp_out(void)
@@ -241,7 +243,7 @@ void ui_btn(int b, int down)
     case B_ARP: if (page == PG_YUZU) { int i; for (i = 0; i < NYZ; i++) { zs = (zs + 1) % NYZ; if (P.z[zs].on) break; } } page = PG_YUZU; break;
     case B_LFO: drop_yuzu(); break;
     case B_SEL: page = PG_HARM; break;
-    case B_EDIT: if (page == PG_VOICE) vs ^= 1; page = PG_VOICE; break;
+    case B_EDIT: if (page == PG_VOICE) vs = (vs + 1) % 3; page = PG_VOICE; break;      /* the birds', yours, and what kind each is */
     case B_FX: page = PG_WATER; break;
     case B_ENV: if (page == PG_OUT) os = (os + 1) & 3; page = PG_OUT; break;
     case B_GLO: page = PG_CLOCK; break;
@@ -276,6 +278,7 @@ static void knob(int k, int d)
         if (P.how != H_LINE || mv[MV_SPILL]) say("FOR PLAY: LINE");
         return;
     }
+    if (page == PG_VOICE && vs == 2) { if (k < 2) P.snd[k] = (uint8_t)turn(P.snd[k], d, SD_COUNT); return; }
     switch (page * 4 + k) {
     case PG_POND * 4: P.how = (uint8_t)turn(P.how, d, H_COUNT); break;
     case PG_POND * 4 + 1: P.rate = add(P.rate, d, 0, NRATE - 1); break;
@@ -399,6 +402,7 @@ static void dials(void)
     static const char *const HOW[H_COUNT] = {"CHORD", "SPILL", "LINE", "ROAM"}, *const RATE[NRATE] = {"1/2", "1/4", "1/8.", "1/8", "1/16"}, *const TW[TW_COUNT] = {"OFF", "SIDE", "DEEP"};
     static const char *const STN[NSTACK] = {"3RDS", "4THS", "5THS", "WIDE", "2NDS"};
     static const char *const RTN[NRATIO] = {"1/2", "1", "2", "3", "3.5"}, *const TMN[NTIME] = {"1/16", "1/8", "1/8.", "1/4"};
+    static const char *const SDN[SD_COUNT] = {"FM", "FLUTE", "REED", "PLUCK"};
     static const char *const ON[O_COUNT] = {"FM-1", "MIDI", "CROW", "JF", "W/"}, *const CR[CR_COUNT] = {"1/2", "3/4", "1/2E", "3/4E", "TR1", "TR2", "TR3", "TR4"};
     static const char *const ORD[OR_COUNT] = {"BIRDS", "UP", "DOWN", "U+D", "RAND"};
     const wake_t *w = &P.w[ws]; const yuzu_t *z = &P.z[zs]; const dest_t *o = &P.o[os];
@@ -417,7 +421,9 @@ static void dials(void)
         if (z->key) dial(1, "BY", plus(z->by - 12), (z->by - 1) * 1000 / 22); else dial(1, "NOTE", notename(note_midi(z->note + notes_n())), z->note * 1000 / 28);
         list(2, "GOES", z->goes ? "DRIFT" : "MOOR"); dial(3, "VEL", num(z->vel), z->vel * 8); break;
     case PG_HARM: list(0, "ROOT", NN[(P.root + L.key) % 12]); list(1, "SCL", SCN[P.scale % NSCALES]); list(2, "STCK", STN[P.stack % NSTACK]); list(3, "LEAD", P.lead ? "ON" : "OFF"); break;
-    case PG_VOICE: dial(0, "TONE", num(P.tone[vs]), P.tone[vs] * 10); list(1, "RTIO", RTN[P.ratio[vs] % NRATIO]); dial(2, "ATK", num(P.atk[vs]), P.atk[vs] * 10); dial(3, "DEC", num(P.dec[vs]), P.dec[vs] * 10); break;
+    case PG_VOICE:
+        if (vs == 2) { list(0, "BIRD", SDN[P.snd[0] % SD_COUNT]); list(1, "YOU", SDN[P.snd[1] % SD_COUNT]); break; }
+        dial(0, "TONE", num(P.tone[vs]), P.tone[vs] * 10); list(1, "RTIO", RTN[P.ratio[vs] % NRATIO]); dial(2, "ATK", num(P.atk[vs]), P.atk[vs] * 10); dial(3, "DEC", num(P.dec[vs]), P.dec[vs] * 10); break;
     case PG_WATER: dial(0, "ECHO", num(P.echo), P.echo * 10); list(1, "TIME", TMN[P.time % NTIME]); dial(2, "FDBK", num(P.fdbk), P.fdbk * 10); dial(3, "RVRB", num(P.rvrb), P.rvrb * 10); break;
     case PG_OUT:
         list(0, "OUT", ON[o->out % O_COUNT]);
@@ -476,7 +482,7 @@ static void panel(void)
         if (P.z[zs].on) frame(rd(sx(L.zx[zs] < 0 ? P.z[zs].x : L.zx[zs])) - 6, rd(sy(P.z[zs].y)) - 7, 13, 13, (int)(tt * 3.f) & 1 ? 1 : 2);
         head(yz, 0); foot(0, 3); break;
     case PG_HARM: dials(); harm_pic(); head(nm, 0); foot(1, 0); break;
-    case PG_VOICE: pond_view(49, 109, 1); dials(); head(vs ? "YOU" : "THE BIRDS", 0); foot(1, 1); break;
+    case PG_VOICE: pond_view(49, 109, 1); dials(); head(vs == 2 ? "SOUND" : vs ? "YOU" : "THE BIRDS", 0); foot(1, 1); break;
     case PG_WATER: pond_view(49, 109, 1); dials(); head(nm, 0); foot(1, 2); break;
     case PG_OUT: dials(); out_pic(); head(ONM[os], 0); foot(2, 0); break;
     case PG_CLOCK: pond_view(49, 109, 1); dials(); head("CLOCK", 0); foot(2, 1); break;

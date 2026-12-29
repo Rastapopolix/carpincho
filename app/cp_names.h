@@ -36,6 +36,7 @@
 #define HMN cp_HMN
 #define HMV cp_HMV
 #define HPG cp_HPG
+#define HSD cp_HSD
 #define H_CHORD cp_H_CHORD
 #define H_COUNT cp_H_COUNT
 #define H_LINE cp_H_LINE
@@ -138,6 +139,11 @@
 #define SCALE cp_SCALE
 #define SCALEN cp_SCALEN
 #define SCN cp_SCN
+#define SD_COUNT cp_SD_COUNT
+#define SD_FLUTE cp_SD_FLUTE
+#define SD_FM cp_SD_FM
+#define SD_PLUCK cp_SD_PLUCK
+#define SD_REED cp_SD_REED
 #define SEED cp_SEED
 #define SPR cp_SPR
 #define SRr cp_SRr
@@ -202,6 +208,7 @@
 #define act_ms cp_act_ms
 #define act_v cp_act_v
 #define add cp_add
+#define air_ cp_air_
 #define alone_ cp_alone_
 #define arrow cp_arrow
 #define as_in cp_as_in
@@ -286,6 +293,7 @@
 #define held cp_held
 #define help_ cp_help_
 #define help_view cp_help_view
+#define hiss_ cp_hiss_
 #define hit cp_hit
 #define hit_up cp_hit_up
 #define hk_ cp_hk_

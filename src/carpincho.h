@@ -16,6 +16,7 @@ enum { OR_BIRDS, OR_UP, OR_DOWN, OR_UD, OR_RAND, OR_COUNT };     /* LINE's ORDR 
 enum { TW_OFF, TW_SIDE, TW_DEEP, TW_COUNT };                   /* TWIN */
 enum { MV_DIVE, MV_TWIN, MV_SPILL, MV_HOLD, MV_COUNT };        /* the first four black keys */
 enum { NRATE = 5, NSCALE = 23, NSTACK = 5, NTIME = 4, NRATIO = 5 };
+enum { SD_FM, SD_FLUTE, SD_REED, SD_PLUCK, SD_COUNT };        /* the kinds of sound */
 enum { B_FX, B_SEL, B_ENV, B_LFO, B_EDIT, B_GLO, B_HOME, B_SAVE, B_ARP, B_SEQ, B_PLAY, B_REC, B_OCTD, B_OCTU, B_COUNT };
 enum { K_SELECT, K_ALGO, K_PRESETS, K_1, K_2, K_3, K_4, K_COUNT };
 typedef struct { uint8_t out, och, len, vel; } dest_t;         /* where a voice plays (out.h), its LEN in 16ths */
@@ -26,7 +27,7 @@ typedef struct {                                               /* what a project
     uint8_t order, octs;                                       /* LINE: OR_, 1 or 2 octaves */
     uint8_t on[4];
     uint8_t echo, time, fdbk, rvrb;
-    uint8_t tone[2], ratio[2], atk[2], dec[2];                 /* the birds', yours */
+    uint8_t tone[2], ratio[2], atk[2], dec[2], snd[2];         /* the birds', yours; snd: SD_ */
     uint8_t ink, day, mclk, cclk, cin;                         /* the colours, on paper; MIDI clock out; crow's clock output (0 none); input 1 the clock */
     dest_t o[4];
     yuzu_t z[NYZ];
