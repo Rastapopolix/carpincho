@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only
- * The voices: two-operator FM, one setting for the birds and one for you, panned by where it swims; then the water: a
+ * The voices: one setting for the birds and one for you, panned by where it swims; then the water: a
  * ping-pong echo and a four-line reverb. DIVE takes the top off everything and leaves more of the water. */
 #include "carpincho.h"
 #ifndef CP_POOL
@@ -9,11 +9,13 @@
 #define CP_HOT
 #endif
 #define NVOX 10
-typedef struct { float p, q, dp, dq, a, da, at, dat, x, dx, l, r; } vox_t;
+/* FM: a sine turned by another. FLUTE: a sine, a little of its own overtone, breath and vibrato. REED: a sine through a sine, which
+ * squares it off, a little lopsided. PLUCK: a bright start that is gone at once. In all of them TONE is how bright and RATIO which overtones. */
+typedef struct { float p, q, dp, dq, a, da, at, dat, x, dx, l, r, m, vb; uint32_t kind; } vox_t;      /* FLUTE, REED: q is the vibrato, vb how much by now */
 static vox_t vx_[NVOX];
 static int16_t *eb[2], *rb[4];
 static uint32_t ew, vnext_;
-static float SRr = 44100.f, sine[1025] CP_POOL, hz[128], el_[2], rl_[4], fl_[4], dv_;
+static float SRr = 44100.f, sine[1025] CP_POOL, hz[128], el_[2], rl_[4], fl_[4], dv_, air_; static uint32_t hiss_ = 0x2545F491u;
 
 void syn_boot(float sr, int16_t *mem, uint32_t bytes)
 {
@@ -45,7 +47,7 @@ void syn_note(int v, int midi, int vel, float pan)
 {
     static const float RT[NRATIO] = {0.5f, 1.f, 2.f, 3.f, 3.5f};
     vox_t *o = &vx_[0];
-    int i, k = v == V_YOU;
+    int i, k = v == V_YOU; const uint32_t kind = v == V_BELL ? SD_FM : P.snd[k] % SD_COUNT;
     float g = (float)vel / 127.f, high = (float)midi / 60.f, u, dec, bell = v == V_BELL ? 1.f : 0.f;
     for (i = 0; i < NVOX; i++) {                               /* a free one, else the quietest */
         vox_t *w = &vx_[(vnext_ + (uint32_t)i) % NVOX];
@@ -63,6 +65,18 @@ void syn_note(int v, int midi, int vel, float pan)
     o->da = 1.f - dec * high / SRr;
     u = bell > 0 ? 0.35f : (float)P.tone[k] * 0.008f;
     o->x = u * g; o->dx = 1.f - (1.5f + dec) / SRr;
+    o->kind = kind; o->m = o->vb = 0;
+    if (kind == SD_FLUTE || kind == SD_REED) {                 /* blown: it speaks a little later, and holds longer */
+        const float t = (float)P.tone[k] * 0.01f; const uint32_t rt = P.ratio[k] % NRATIO;
+        if (o->dat > 1.f / ((kind == SD_REED ? 0.012f : 0.03f) * SRr)) o->dat = 1.f / ((kind == SD_REED ? 0.012f : 0.03f) * SRr);
+        o->da = 1.f - dec * 0.45f * high / SRr; o->dq = (4.8f + 0.12f * (float)(vnext_ % 7u)) / SRr;
+        if (kind == SD_FLUTE) { o->m = (float)(rt + 1u); o->x = (0.02f + 0.10f * t) * g; o->a *= 0.74f; }
+        else { o->x = (0.28f + 0.18f * t + 0.025f * (float)rt) * (0.65f + 0.35f * g); if (o->x > 0.52f) o->x = 0.52f;      /* (much more, and the note itself is gone) */
+               if (high > 1.f) o->x /= 0.45f + 0.55f * high; o->a *= 0.62f; u = o->x * 3.14159265f; u *= u; o->m = 0.4818f * (1.f - u * (1.f - u * (0.25f - u * (0.0277778f - u * 0.0017361f)))); }      /* m: what being lopsided adds up to, taken off again */
+        o->dx = 1.f - (kind == SD_REED ? 0.1f : 0.4f) / SRr;
+    } else if (kind == SD_PLUCK) {
+        o->x = (0.13f + 0.40f * (float)P.tone[k] * 0.01f) * (0.4f + 0.6f * g); o->dx = 1.f - (2.5f + 3.f * high) / SRr; o->da = 1.f - (dec * 1.3f + 0.8f) * high / SRr; o->a *= 1.15f;
+    }
     if (v < 3) pan += (float)(v - 1) * 0.12f;
     o->l = 1.f - pan; o->r = pan;
 }
@@ -84,11 +98,19 @@ CP_HOT void syn_run(float *l_, float *r_, uint32_t n, float step)
     wet = 0.70f + 0.24f * dv_; rin = 0.35f * rv * (1.f - 0.62f * dv_);   /* (longer, not louder) */
     for (i = 0; i < n; i++) {
         float l = 0, r = 0, e0, e1, t[4], h, in;
+        hiss_ ^= hiss_ << 13; hiss_ ^= hiss_ >> 17; hiss_ ^= hiss_ << 5; air_ += 0.22f * ((float)(int32_t)hiss_ * (1.f / 2147483648.f) - air_);
         for (k = 0; k < NVOX; k++) {
             vox_t *o = &vx_[k];
             float s;
             if (o->a < 0.0002f) { o->a = 0; continue; }
-            s = sn(o->p + o->x * sn(o->q)) * o->a;
+            if (o->kind == SD_FM) s = sn(o->p + o->x * sn(o->q)) * o->a;
+            else if (o->kind == SD_PLUCK) s = sn(o->p + o->x * (sn(o->q) + 0.7f * sn(o->p))) * o->a;
+            else {
+                const float w = sn(o->q) * o->vb;
+                if (o->kind == SD_FLUTE) s = (sn(o->p + o->x * sn(o->p * o->m)) + air_ * (0.10f + 3.2f * o->x)) * o->a * (1.f + 18.f * w);
+                else s = (sn(o->x * sn(o->p) + 0.08f) - o->m) * o->a;
+                o->p += o->dp * w; o->vb += (0.0045f - o->vb) * 0.00007f;
+            }
             if (o->at < 1.f) { s *= o->at; o->at += o->dat; } else o->a *= o->da;
             o->p += o->dp; o->q += o->dq;
             if (o->p >= 1.f) o->p -= 1.f;

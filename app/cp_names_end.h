@@ -46,6 +46,7 @@
 #undef HOST_NAME
 #undef HOST_ROWS
 #undef HPG
+#undef HSD
 #undef HW_DEAD
 #undef HW_HUB
 #undef HW_NOMIDI
@@ -176,6 +177,11 @@
 #undef SCALEN
 #undef SCN
 #undef SC_USER
+#undef SD_COUNT
+#undef SD_FLUTE
+#undef SD_FM
+#undef SD_PLUCK
+#undef SD_REED
 #undef SEED
 #undef SPR
 #undef SRr
@@ -253,6 +259,7 @@
 #undef act_ms
 #undef act_v
 #undef add
+#undef air_
 #undef alone_
 #undef arrow
 #undef as_in
@@ -337,6 +344,7 @@
 #undef held
 #undef help_
 #undef help_view
+#undef hiss_
 #undef hit
 #undef hit_up
 #undef hk_
@@ -545,6 +553,7 @@
 #undef run_heard
 #undef run_phase
 #undef run_pulse_in
+#undef run_rate
 #undef run_start_in
 #undef run_step_frames
 #undef run_stop_in
