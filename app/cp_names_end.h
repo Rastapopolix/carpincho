@@ -42,6 +42,7 @@
 #undef HMN
 #undef HMV
 #undef HPG
+#undef HSD
 #undef H_CHORD
 #undef H_COUNT
 #undef H_LINE
@@ -167,6 +168,11 @@
 #undef SCALEN
 #undef SCN
 #undef SC_USER
+#undef SD_COUNT
+#undef SD_FLUTE
+#undef SD_FM
+#undef SD_PLUCK
+#undef SD_REED
 #undef SEED
 #undef SPR
 #undef SRr
@@ -243,6 +249,7 @@
 #undef act_ms
 #undef act_v
 #undef add
+#undef air_
 #undef alone_
 #undef arrow
 #undef as_in
@@ -327,6 +334,7 @@
 #undef held
 #undef help_
 #undef help_view
+#undef hiss_
 #undef hit
 #undef hit_up
 #undef hk_
