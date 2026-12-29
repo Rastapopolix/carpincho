@@ -524,6 +524,7 @@
 #undef run_heard
 #undef run_phase
 #undef run_pulse_in
+#undef run_rate
 #undef run_start_in
 #undef run_step_frames
 #undef run_stop_in
