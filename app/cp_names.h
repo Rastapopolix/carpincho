@@ -562,7 +562,13 @@
 #define rnd_ cp_rnd_
 #define row_ cp_row_
 #define row_at cp_row_at
+#define row_box cp_row_box
+#define row_draw cp_row_draw
+#define row_fit cp_row_fit
+#define row_n cp_row_n
+#define row_put cp_row_put
 #define row_set cp_row_set
+#define row_v cp_row_v
 #define run_block cp_run_block
 #define run_boot cp_run_boot
 #define run_cmd cp_run_cmd

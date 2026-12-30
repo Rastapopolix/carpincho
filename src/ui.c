@@ -491,6 +491,7 @@ static void dials(void)
     case PG_CLOCK: dial(0, "BPM", num(P.bpm), (P.bpm - 40) * 1000 / 180); text("CLOCKS IN, OUT", 34, 16, 2); text("HOLD HOME", 34, 27, 2); break;
     default: break;
     }
+    row_draw();
     if (page == PG_HARM || page == PG_OUT) dash(50);           /* (else the shore's line is there) */
 }
 static void harm_pic(void)                                     /* each bird over its reed, naming the note it is on */
