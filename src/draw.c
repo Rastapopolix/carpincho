@@ -83,11 +83,15 @@ static void dash(int y) { int x; for (x = 0; x < W; x += 2) px(x, y, 2); }
 
 /* ---- the knobs: Tessera's grammar. An amount is a dial, a choice a box, the one being turned inverted ---- */
 static float knob_t[4];
+#include "row.h"
+static int row_n[4]; static char row_box[4], row_v[4][8];       /* the row as it is told: how wide each word is, whether it is a box, the word. row_draw() draws the boxes once all are known */
+static void row_put(int i, const char *v, int n, int box) { int k = 0; for (; v[k] && k < 7; k++) row_v[i][k] = v[k]; row_v[i][k] = 0; row_n[i] = n; row_box[i] = (char)box; }
 static void label(int cx, const char *l, int hot) { text(l, cx - (tw(l) >> 1), 12, hot ? 7 : 2); }
 static void dial(int i, const char *l, const char *v, int at)  /* at: 0..1000 */
 {
     int cx = 15 + i * 30, hot = knob_t[i] > 0, vx = cx - (tw(v) >> 1), a, c = hot ? 7 : 1;
     float t = (135.f + 0.27f * (float)at) * 0.01745329f;
+    row_put(i, "", 15, 0);
     label(cx, l, hot);
     if (hot) inv(v, vx, 39, 7); else text(v, vx, 39, 1);
     for (a = 0; a < 64; a++) px(rd((float)cx + 7.f * fcos((float)a * 0.09817477f)), rd(28.f + 7.f * fsin((float)a * 0.09817477f)), c);
@@ -95,12 +99,16 @@ static void dial(int i, const char *l, const char *v, int at)  /* at: 0..1000 */
 }
 static void list(int i, const char *l, const char *v)
 {
-    int cx = 15 + i * 30, hot = knob_t[i] > 0, w = tw(v) + 4 < 27 ? 27 : tw(v) + 4, x = cx - (w >> 1);
-    if (x < 0) x = 0;
-    if (x > 120 - w) x = 120 - w;
-    label(cx, l, hot);
-    if (hot) fill(x, 21, w, 15, 7); else frame(x, 21, w, 15, 1);
-    text(v, x + ((w - tw(v)) >> 1), 25, hot ? 0 : 1);
+    label(15 + i * 30, l, knob_t[i] > 0); row_put(i, v, tw(v), 1);
+}
+static void row_draw(void)
+{
+    int i, x[4], w[4]; row_fit(row_n, row_box, x, w);
+    for (i = 0; i < 4; i++) {
+        const int hot = knob_t[i] > 0;
+        if (row_n[i] && row_box[i]) { if (hot) fill(x[i], 21, w[i], 15, 7); else frame(x[i], 21, w[i], 15, 1); text(row_v[i], x[i] + ((w[i] - row_n[i]) >> 1), 25, hot ? 0 : 1); }
+        row_n[i] = 0;
+    }
 }
 /* the foot: the page and those beside it, an arrow where SELECT finds more */
 static void arrow(int x, int right) { int i; for (i = 0; i < 3; i++) fill(x + (right ? i : 2 - i), 113 + i, 1, 5 - 2 * i, 1); }
