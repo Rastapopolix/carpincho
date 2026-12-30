@@ -98,7 +98,7 @@ enum { APP_BTNS = B_COUNT, APP_ENCS = K_COUNT, APP_PLAY = C_PLAY };
 #define DEV_POWER(l) cp_ui_power(l)
 #include "device.c"
 
-void host_midi(uint32_t pkt) { midi_out_event(pkt); }   /* (from the audio, as midi_out_event wants) */
+void host_midi(uint32_t pkt) { midi_out_event(uh.on ? pkt : pkt & ~0xF0u); }   /* (from the audio, as midi_out_event wants) */
 static int crow_wants(void) { return cp_crow_wants_(); }
 static uint32_t crow_take(uint8_t *b, uint32_t max) { return cp_crow_take_(b, max); }
 static void crow_in(const uint8_t *b, uint32_t n) { cp_crow_in_(b, n); }
@@ -119,6 +119,29 @@ static void app_boot_cores(void) {}
 static void app_boot_start(void) {}
 static void app_boot_shown(void) {}
 static void app_loop_start(uint32_t ms) { (void)ms; }
+/* the ports 1-4 of src/host.c, as Soft Wax's sw_devs: a device is put back at the port it had, by its VID:PID (kept as a byte, cp_pt_.id); a new one keeps the port it got */
+static uint8_t cpa_hash(uint32_t id) { const uint32_t h = (id * 2654435761u) >> 24; return (uint8_t)(h ? h : 1u); }
+static void cpa_ports(void)
+{
+    uint32_t p, q, s;
+    for (p = 0; p < UH_DEVS; p++) {
+        char b[9];
+        uint8_t h;
+        s = uh.on ? uh_port_slot(p) : UH_DEVS;
+        cp_host_port((int)p, "");
+        if (s == UH_DEVS || !uh_mid[p]) continue;
+        h = cpa_hash(uh_mid[p]);
+        if (h != cp_pt_.id[p]) {
+            for (q = 0; q < UH_DEVS && !(q != p && cp_pt_.id[q] == h); q++) {}
+            if (q < UH_DEVS && !(uh_mid[q] && uh_port_slot(q) != UH_DEVS && cpa_hash(uh_mid[q]) == cp_pt_.id[q])) { uh_port_swap(p, q); return; }   /* (the rest at the next look) */
+            cp_pt_.id[p] = h;
+        }
+        if (uh_d[s].cdc) continue;                      /* (crow: not MIDI) */
+        b[0] = 0;
+        if (uh_d[s].name[0]) (void)uh_name8(b, uh_d[s].name);
+        cp_host_port((int)p, b[0] ? b : "MIDI");
+    }
+}
 /* what the host found, for the screen (src/host.c): each MIDI device by name, a crow, or why there is nothing */
 static void cpa_usb(void)
 {
@@ -133,7 +156,7 @@ static void cpa_usb(void)
     }
     cp_host_is(n, uh_crow != 0, (int)why);
 }
-static void app_usb_host(void) { uh.want = cp_host_wants; cp_host_on = uh.on; uh.msg = 0; cpa_usb(); }
+static void app_usb_host(void) { cpa_ports(); uh.want = cp_host_wants; cp_host_on = uh.on; uh.msg = 0; cpa_usb(); }
 static void app_usb_retried(uint32_t ms) { (void)ms; }
 static void app_usb_audio_switched(void) {}
 static void app_master(uint32_t k10) { cpa_master = k10; pn.master = (uint16_t)k10; }
@@ -221,6 +244,7 @@ static void cpa_midi_in(void)                           /* clock, Start, Continu
         if (st == 0xF8u) cp_run_pulse_in(midi_in_ms[at]);
         else if (st == 0xFAu || st == 0xFBu) cp_run_start_in(st == 0xFAu);
         else if (st == 0xFCu) cp_run_stop_in();
+        if ((st & 0xF0u) == 0xB0u) cp_fd_heard(midi_in_source[at] == 2u ? cp_FD_TRS : uh.on ? (int)(midi_in_q[at] >> 4 & 7u) : 0, (int)(midi_in_q[at] >> 16 & 0x7Fu), (int)(midi_in_q[at] >> 24 & 0x7Fu));
         if (st >= 0x80u && st < 0xFEu && st != 0xF8u) cp_run_heard(st, midi_in_q[at] >> 16 & 0x7Fu, midi_in_q[at] >> 24 & 0x7Fu);
         RING_PUBLISH();
     }
