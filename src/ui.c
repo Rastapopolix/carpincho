@@ -84,6 +84,13 @@ void ui_pond(int n)                                            /* a pond, its co
 static uint32_t stir;
 void ui_stir(uint32_t t) { stir = t; }
 /* ---- what is kept (keep.c): the pond, its wakes and yuzu, the outputs, and the settings ---- */
+/* what a fader sets (faders.c). FIXED: only add to the end */
+enum { TO_OFF, TO_X, TO_Y, TO_VOICE, TO_ECHO = TO_VOICE + 8, TO_TIME, TO_FDBK, TO_RVRB, TO_DIVE, TO_RATE, TO_BPM, TO_VEL, FD_TOP = TO_VEL + 4 };   /* TO_VOICE: the birds' TONE, RATIO, ATTACK and DECAY, then yours */
+static const uint8_t FD_0[16] = {TO_X, TO_Y, TO_VOICE, TO_VOICE + 2, TO_VOICE + 3, TO_VOICE + 4, TO_VOICE + 6, TO_VOICE + 7, TO_ECHO, TO_FDBK, TO_RVRB, TO_DIVE, TO_VEL, TO_VEL + 1, TO_VEL + 2, TO_VEL + 3};
+static const char *fd_name(int to); static void fd_set(int to, int v);   /* ui.c's */
+#include "host.c"
+#include "faders.c"
+static uint8_t fd_knob;                                        /* what a knob set last, for a fader to learn */
 #define KP_LEN 1024u
 #define KP_MAGIC 0x31524143u                                   /* "CAR1" */
 #define KP_POOL CP_POOL
@@ -98,7 +105,7 @@ static const struct { uint8_t at, lo, hi; } KSET[] = {         /* part 1, a byte
     {AT(echo), 0, 100}, {AT(time), 0, NTIME - 1}, {AT(fdbk), 0, 100}, {AT(rvrb), 0, 100}, {AT(tone), 0, 100}, {AT(tone) + 1, 0, 100}, {AT(ratio), 0, NRATIO - 1}, {AT(ratio) + 1, 0, NRATIO - 1},
     {AT(atk), 0, 100}, {AT(atk) + 1, 0, 100}, {AT(dec), 0, 100}, {AT(dec) + 1, 0, 100}, {AT(ink), 0, NINK - 1}, {AT(day), 0, 1}, {AT(mclk), 0, 1}, {AT(cclk), 0, 4}, {AT(cin), 0, IN_COUNT - 1},
     {AT(snd), 0, SD_COUNT - 1}, {AT(snd) + 1, 0, SD_COUNT - 1}};
-enum { KP_SET = 1, KP_OUTS, KP_YUZU, KP_WAKE, KP_OWN };
+enum { KP_SET = 1, KP_OUTS, KP_YUZU, KP_WAKE, KP_OWN, KP_PORTS, KP_FADERS };   /* PORTS: which device is at each of the four (pt_.id), then each voice's */
 static void own_out(uint8_t *b), own_in(const uint8_t *b, uint32_t n);   /* setup.c */
 static void kp_out(void)
 {
@@ -107,6 +114,8 @@ static void kp_out(void)
     a = kp_part(KP_OUTS); for (i = 0; i < 4u; i++) { kp_b(P.o[i].out); kp_b(P.o[i].och); kp_b(P.o[i].len); kp_b(P.o[i].vel); } kp_end(a);
     a = kp_part(KP_YUZU); for (i = 0; i < NYZ; i++) { const yuzu_t *z = &P.z[i]; if (!z->on) continue; kp_b((int)i); kp_b(z->x); kp_b(z->y); kp_b(z->key); kp_b(z->note); kp_b(z->by); kp_b(z->goes); kp_b(z->vel); } kp_end(a);
     { uint8_t b[OWN_N]; own_out(b); a = kp_part(KP_OWN); for (i = 0; i < OWN_N; i++) kp_b(b[i]); kp_end(a); }
+    a = kp_part(KP_PORTS); for (i = 0; i < HOST_PORTS; i++) kp_b(pt_.id[i]); for (i = 0; i < 4u; i++) kp_b(P.o[i].dev); kp_end(a);
+    { uint8_t b[FD_KEPT]; fd_out(b); a = kp_part(KP_FADERS); for (i = 0; i < FD_KEPT; i++) kp_b(b[i]); kp_end(a); }
     for (i = 0; i < NWK; i++) {                                /* a part a wake: which, its knobs, where it went */
         const wake_t *w = &P.w[i]; if (!w->rec) continue;
         a = kp_part(KP_WAKE); kp_b((int)i); kp_b(w->n); kp_b(w->drift); kp_b(w->pull); kp_b(w->fade); for (k = 0; k < w->rec; k++) { kp_b(w->xy[k][0]); kp_b(w->xy[k][1]); } kp_end(a);
@@ -119,6 +128,8 @@ static void kp_in(int tag, const uint8_t *d, uint32_t n)
     if (tag == KP_OUTS) for (i = 0; i < 4u && n >= 4u; i++, n -= 4u, d += 4) {
         dest_t *o = &P.o[i]; o->out = (uint8_t)lim(d[0], 0, O_COUNT - 1); o->och = (uint8_t)lim(d[1], OLO[o->out], OHI[o->out]); o->len = (uint8_t)lim(d[2], 1, 64); o->vel = (uint8_t)lim(d[3], 4, 124); }
     if (tag == KP_OWN) own_in(d, n);
+    if (tag == KP_PORTS && n >= HOST_PORTS + 4u) { for (i = 0; i < HOST_PORTS; i++) pt_.id[i] = d[i]; for (i = 0; i < 4u; i++) P.o[i].dev = d[HOST_PORTS + i] <= HOST_PORTS ? d[HOST_PORTS + i] : 0; }
+    if (tag == KP_FADERS) fd_in(d, (int)n);
     if (tag == KP_YUZU) {
         for (i = 0; i < NYZ; i++) P.z[i].on = 0;
         for (; n >= 8u; n -= 8u, d += 8) { yuzu_t *z = &P.z[d[0] % NYZ]; z->on = 1; z->x = (uint8_t)lim(d[1], 0, DEG - 1); z->y = (uint8_t)lim(d[2], 0, DEG - 1); z->key = d[3] & 1; z->note = (uint8_t)lim(d[4], 0, 28); z->by = (uint8_t)lim(d[5], 1, 23); z->goes = d[6] & 1; z->vel = (uint8_t)lim(d[7], 4, 124); }
@@ -134,8 +145,8 @@ void ui_boot(void)
 {
     int i;
     ld_salt = stir;
-    P.ink = INK_BLUE; P.day = 0; menu_ = row_ = home_on = about_back = 0; P.mclk = P.cclk = P.cin = 0; own_boot(); alone_ = 0; rest_ = 0;
-    for (i = 0; i < 4; i++) { P.o[i].out = O_FM1; P.o[i].och = 0; P.o[i].len = i < 3 ? 6 : 2; P.o[i].vel = i < 3 ? 84 : 96; }
+    P.ink = INK_BLUE; P.day = 0; menu_ = row_ = home_on = about_back = 0; P.mclk = P.cclk = P.cin = 0; own_boot(); fd_boot(); fd_knob = 0; for (i = 0; i < HOST_PORTS; i++) pt_.id[i] = 0; alone_ = 0; rest_ = 0;
+    for (i = 0; i < 4; i++) { P.o[i].out = O_FM1; P.o[i].och = 0; P.o[i].len = i < 3 ? 6 : 2; P.o[i].vel = i < 3 ? 84 : 96; P.o[i].dev = 0; }
     ui_pond(0); msg_t = 0; i = kp_open(); scale_user(user_bits());
     page = PG_POND; octu_ = help_ = 0; hk_ = hb_ = 0; ln = ws = zs = os = vs = 0; keys_at = 3; un_n = un_at = un_key = 0; un_t = show_t = idle_t = 0; if (i) msg_t = 0;
     X_ = 7; Y_ = 9; dive_ = 0; tt = 0; rgn = 0; evr = evw; boot_t = 0.001f;
@@ -263,6 +274,49 @@ static const char *const SCALEN[NSCALES] = {"NATURAL MINOR", "DORIAN", "MAJOR", 
     "LOCRIAN", "MELODIC MINOR", "BLUES", "HALF-WHOLE DIM.", "WHOLE-HALF DIM.", "MIYAKO-BUSHI", "YO", "IWATO", "KUMOI", "RYUKYU", "MIN'YO", "YOUR OWN: KEYS"};
 static const uint8_t ORDER[NSCALES] = {8, 2, 0, 1, 9, 10, 3, 11, 5, 6, 12, 13, 14, 7, 15, 16, 17, 18, 4, 19, 20, 21, 22, SC_USER};
 static int scale_at(void) { int i = 0; while (i < NSCALES - 1 && ORDER[i] != P.scale % NSCALES) i++; return i; }
+static void say_to(const dest_t *o) { static char b[16]; if (!host_on) return; hw_put(hw_put(b, "TO ", 2), "", 0); b[2] = ' '; hw_put(b + 3, o->dev ? host_to(o->dev) : "ALL DEVICES", 12); say(b); }
+static void out_turn(dest_t *o, int s)                         /* one step: MIDI is all of the devices, then each one there by its name */
+{
+    int i = o->out == O_MIDI ? host_step(o->dev, s) : -1;
+    if (i >= 0) { o->dev = (uint8_t)i; say_to(o); return; }
+    i = lim(o->out + s, 0, O_COUNT - 1); if (i == o->out) return;
+    o->dev = (uint8_t)(i == O_MIDI && s < 0 ? host_end() : 0); o->och = i == O_MIDI ? (uint8_t)(os + 1) : OLO[i]; o->out = (uint8_t)i;
+    if (i >= O_CROW && !crow_here) say("NO CROW YET");
+    if (i == O_MIDI) say_to(o);
+}
+/* the faders (faders.c): what each number sets */
+static const char *fd_name(int to)
+{
+    static const char *const N[FD_TOP] = {"OFF", "SWIM ACROSS", "SWIM HIGHER", "BIRDS TONE", "BIRDS RATIO", "BIRDS ATK", "BIRDS DEC", "YOUR TONE", "YOUR RATIO", "YOUR ATTACK", "YOUR DECAY", "ECHO", "ECHO TIME", "FEEDBACK", "REVERB", "DIVE", "RATE", "BPM", "BIRD 1 VEL", "BIRD 2 VEL", "BIRD 3 VEL", "YOUR VEL"};
+    return N[to >= 0 && to < FD_TOP ? to : 0];
+}
+static void fd_set(int to, int v)
+{
+    const int pc = (v * 100 + 63) / 127, q = to - TO_VOICE;
+    if (to == TO_X || to == TO_Y) { const uint32_t at = (uint32_t)((v * (DEG - 1) + 63) / 127); run_cmd(to == TO_X ? C_TO | at << 6 | 63u : C_TO | 63u << 6 | at); woke(); return; }
+    change(0xE000u);                                           /* (all the faders are one step of undo) */
+    if (q >= 0 && q < 8) { const int w = q >> 2; switch (q & 3) { case 0: P.tone[w] = (uint8_t)pc; break; case 1: P.ratio[w] = (uint8_t)(v * NRATIO / 128); break; case 2: P.atk[w] = (uint8_t)pc; break; default: P.dec[w] = (uint8_t)pc; break; } return; }
+    if (to >= TO_VEL) { P.o[(to - TO_VEL) & 3].vel = (uint8_t)lim(v, 4, 124); return; }
+    switch (to) {
+    case TO_ECHO: P.echo = (uint8_t)pc; break;
+    case TO_TIME: P.time = (uint8_t)(v * NTIME / 128); break;
+    case TO_FDBK: P.fdbk = (uint8_t)pc; break;
+    case TO_RVRB: P.rvrb = (uint8_t)pc; break;
+    case TO_DIVE: P.dive = (uint8_t)pc; break;
+    case TO_RATE: P.rate = (uint8_t)(v * NRATE / 128); break;
+    case TO_BPM: P.bpm = (uint8_t)(40 + (v * 180 + 63) / 127); break;
+    default: break;
+    }
+}
+static int fd_of(int k)                                        /* a knob of this page, as one of those; 0 none */
+{
+    static const uint8_t PO[4] = {0, TO_RATE, 0, TO_DIVE}, WA[4] = {TO_ECHO, TO_TIME, TO_FDBK, TO_RVRB};
+    if (page == PG_POND && !ln) return PO[k];
+    if (page == PG_VOICE && vs < 2) return TO_VOICE + 4 * vs + k;
+    if (page == PG_WATER) return WA[k];
+    if (page == PG_OUT && k == 3) return TO_VEL + os;
+    return page == PG_CLOCK && !k ? TO_BPM : 0;
+}
 static void knob(int k, int d)
 {
     static const uint8_t FADES[] = {0, 2, 4, 8, 16, 32};
@@ -304,7 +358,7 @@ static void knob(int k, int d)
     case PG_WATER * 4 + 1: P.time = add(P.time, d, 0, NTIME - 1); break;
     case PG_WATER * 4 + 2: P.fdbk = add(P.fdbk, 4 * d, 0, 100); break;
     case PG_WATER * 4 + 3: P.rvrb = add(P.rvrb, 4 * d, 0, 100); break;
-    case PG_OUT * 4: i = lim(o->out + d, 0, O_COUNT - 1); if (i != o->out) { o->och = OLO[i]; o->out = (uint8_t)i; if (i == O_MIDI) o->och = (uint8_t)(os + 1); if (i >= O_CROW && !crow_here) say("NO CROW YET"); } break;
+    case PG_OUT * 4: for (i = d < 0 ? -d : d; i-- > 0;) out_turn(o, d > 0 ? 1 : -1); break;
     case PG_OUT * 4 + 1: o->och = add(o->och, d, OLO[o->out % O_COUNT], OHI[o->out % O_COUNT]); break;
     case PG_OUT * 4 + 2: o->len = add(o->len, d, 1, 64); break;
     case PG_OUT * 4 + 3: o->vel = add(o->vel, 4 * d, 4, 124); break;
@@ -324,6 +378,7 @@ void ui_enc(int e, int d)
     woke();
     d = lim(d, -21, 21);
     if (e == K_SELECT && !save_on) { page_to(lim(page_at() + d, 0, H_PAGES - 1)); return; }   /* the pages, in order */
+    if (e == K_PRESETS || e == K_ALGO) fd_knob = e == K_ALGO ? TO_Y : TO_X;
     if (e == K_PRESETS) { run_cmd(C_NUDGE | (uint32_t)(d + 32) << 6 | 32u); return; }
     if (e == K_ALGO) { run_cmd(C_NUDGE | 32u << 6 | (uint32_t)(d + 32)); return; }
     if (e == K_SELECT) {                                       /* SAVE held: another pond */
@@ -335,6 +390,7 @@ void ui_enc(int e, int d)
     if (e < K_1 || e > K_4) return;
     for (i = 0; i < 4; i++) knob_t[i] = 0;
     knob_t[e - K_1] = 1.4f; show_t = 2.2f;
+    if ((i = fd_of(e - K_1)) != 0) fd_knob = (uint8_t)i;
     knob(e - K_1, d);
 }
 
@@ -427,7 +483,7 @@ static void dials(void)
         dial(0, "TONE", num(P.tone[vs]), P.tone[vs] * 10); list(1, "RTIO", RTN[P.ratio[vs] % NRATIO]); dial(2, "ATK", num(P.atk[vs]), P.atk[vs] * 10); dial(3, "DEC", num(P.dec[vs]), P.dec[vs] * 10); break;
     case PG_WATER: dial(0, "ECHO", num(P.echo), P.echo * 10); list(1, "TIME", TMN[P.time % NTIME]); dial(2, "FDBK", num(P.fdbk), P.fdbk * 10); dial(3, "RVRB", num(P.rvrb), P.rvrb * 10); break;
     case PG_OUT:
-        list(0, "OUT", ON[o->out % O_COUNT]);
+        list(0, "OUT", o->out == O_MIDI && o->dev ? host_to4(o->dev) : ON[o->out % O_COUNT]);
         if (o->out == O_CROW) list(1, "OUTS", CR[o->och % CR_COUNT]); else if (o->out != O_FM1) list(1, o->out == O_MIDI ? "CH" : "VOIC", o->och ? num(o->och) : "ANY");
         if (o->out == O_MIDI || o->out == O_JF || (o->out == O_CROW && (o->och == CR_12E || o->och == CR_34E))) dial(2, "LEN", num(o->len), (o->len - 1) * 1000 / 63);
         dial(3, "VEL", num(o->vel), o->vel * 8); break;
@@ -454,13 +510,13 @@ static void out_pic(void)                                      /* the three on i
     int i, k;
     spr(S_STAND, 30, 68, 0, 0); fill(0, 108, 120, 1, 1);
     for (i = 0; i < 3; i++) {
-        const char *n = ON[P.o[i].out % O_COUNT];
+        const char *n = P.o[i].out == O_MIDI && P.o[i].dev ? host_to4(P.o[i].dev) : ON[P.o[i].out % O_COUNT];
         int x = 39 + i * 8, y = 70 - (hop_[i] > 0 ? 3 : 0), on = os == i, x0 = LX[i] + 5;
         if (P.on[i]) spr(hop_[i] > 0 ? S_HOP : S_BIRD, x, y + (i == 0), 0, vi(i));
         if (on) inv(n, LX[i], 53, vi(i)); else text(n, LX[i], 53, P.ink >= INK_MOSAIC ? vi(i) : 2);
         for (k = 0; k <= 12; k += 2) px(x0 + (x + 1 - x0) * k / 12, 62 + (y - 3 - 62) * k / 12, on ? 1 : 2);
     }
-    { const char *n = ON[P.o[V_YOU].out % O_COUNT]; if (os == 3) inv(n, 94, 88, 1); else text(n, 94, 88, 2); }
+    { const char *n = P.o[V_YOU].out == O_MIDI && P.o[V_YOU].dev ? host_to4(P.o[V_YOU].dev) : ON[P.o[V_YOU].out % O_COUNT]; if (os == 3) inv(n, 94, 88, 1); else text(n, 94, 88, 2); }
     for (k = 0; k < 4; k++) px(89 + k, 82 + k, 2);
 }
 static void panel(void)
@@ -590,6 +646,7 @@ void ui_draw(void)
     if (host_on) hw_.crow = crow_here != 0;
     { const char *q = host_news(host_on); if (q) say(q); }                /* the USB port, as a host: what came or went */
     if (about_n == 3 && !host_on) about_n = 0;
+    if ((i = fd_frame(save_on, menu_ == 4, fd_knob)) != FD_NOTHING) { say(fd_say); if (i != FD_MOVED) save_used = 1; }
     if (!bot_) { top_ = 60; bot_ = 92; }
     heard();
 #ifdef CP_WIDE

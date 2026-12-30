@@ -19,7 +19,7 @@ enum { NRATE = 5, NSCALE = 23, NSTACK = 5, NTIME = 4, NRATIO = 5 };
 enum { SD_FM, SD_FLUTE, SD_REED, SD_PLUCK, SD_COUNT };        /* the kinds of sound */
 enum { B_FX, B_SEL, B_ENV, B_LFO, B_EDIT, B_GLO, B_HOME, B_SAVE, B_ARP, B_SEQ, B_PLAY, B_REC, B_OCTD, B_OCTU, B_COUNT };
 enum { K_SELECT, K_ALGO, K_PRESETS, K_1, K_2, K_3, K_4, K_COUNT };
-typedef struct { uint8_t out, och, len, vel; } dest_t;         /* where a voice plays (out.h), its LEN in 16ths */
+typedef struct { uint8_t out, och, len, vel, dev; } dest_t;    /* where a voice plays (out.h), its LEN in 16ths; dev: MIDI to all, or to the device at port 1-4 */
 typedef struct { uint8_t on, x, y, key, note, by, goes, vel; } yuzu_t;   /* key: 0 rings NOTE (a degree), 1 moves the key BY - 12 */
 typedef struct { uint8_t n, rec, drift, pull, fade, xy[WMAX][2]; } wake_t;   /* n: its loop; rec: what was swum; drift: + 4 */
 typedef struct {                                               /* what a project will save: bytes only */

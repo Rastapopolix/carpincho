@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * The settings: Carpincho's own rows, for setup.c's list. SAVE tapped keeps them, with the pond. Part of ui.c's unit. */
-static const uint8_t SU_A[] = {SU_COLOR, SU_DAY, SU_ACCEL, SU_LIGHTS, SU_DARK, SU_IDLE, SU_BATT, SU_WIRES, SU_MON, SU_ABOUT},
+static const uint8_t SU_A[] = {SU_COLOR, SU_DAY, SU_ACCEL, SU_LIGHTS, SU_DARK, SU_IDLE, SU_BATT, SU_WIRES, SU_FADERS, SU_MON, SU_ABOUT},
     SU_B[] = {SU_HOST, SU_MCLK, SU_KIN, SU_KCH, SU_CCLK, SU_GLIDE, SU_ZERO, SU_IN1, SU_IN2};
 #define SU_NB 9
 #define SU_COLORS "ONE INK, OR A COLOR A BIRD. ALSO SAVE + OCT+."
