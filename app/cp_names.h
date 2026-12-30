@@ -648,6 +648,7 @@
 #define ui_batt cp_ui_batt
 #define ui_boot cp_ui_boot
 #define ui_btn cp_ui_btn
+#define ui_cc cp_ui_cc
 #define ui_draw cp_ui_draw
 #define ui_enc cp_ui_enc
 #define ui_fail cp_ui_fail

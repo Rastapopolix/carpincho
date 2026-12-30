@@ -691,6 +691,7 @@
 #undef ui_batt
 #undef ui_boot
 #undef ui_btn
+#undef ui_cc
 #undef ui_draw
 #undef ui_enc
 #undef ui_fail

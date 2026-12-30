@@ -90,6 +90,7 @@ static const uint8_t FD_0[16] = {TO_X, TO_Y, TO_VOICE, TO_VOICE + 2, TO_VOICE + 
 static const char *fd_name(int to); static void fd_set(int to, int v);   /* ui.c's */
 #include "host.c"
 #include "faders.c"
+void ui_cc(int from, int cc, int v) { fd_heard(from, cc, v); }   /* a CC in, for what is outside this unit */
 static uint8_t fd_knob;                                        /* what a knob set last, for a fader to learn */
 #define KP_LEN 1024u
 #define KP_MAGIC 0x31524143u                                   /* "CAR1" */
