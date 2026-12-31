@@ -62,7 +62,8 @@
 #define MIDI_TICKS_PER_MS (1000u * FM1_TICKS_PER_US)
 #include "usb.c"
 #include "midi_uart.c"
-static void app_sysex_byte(uint8_t b) { (void)b; }      /* (a web editor's, later) */
+static void bk_byte(uint8_t b);                          /* the backup (backup.c) */
+static void app_sysex_byte(uint8_t b) { bk_byte(b); }
 static int app_sysex_short(const uint8_t *m, uint32_t n) { (void)m; (void)n; return 0; }
 static void hexs(char *b, uint32_t v)
 {
@@ -168,7 +169,8 @@ static void app_uboot_screen(const char *what, uint32_t wake)
     lcd_fill(0, 0, 240, 240, T_BG);
     draw_text_box(0, 110, 240, &AF_M, what, T_THEME, 1);
 }
-static void app_service(uint32_t ms) { (void)ms; }
+static void bk_loop(void);
+static void app_service(uint32_t ms) { (void)ms; bk_loop(); }
 static void app_service_after(uint32_t ms) { (void)ms; }
 static void app_quiet(void) { if (cp_playing) cp_run_cmd(APP_PLAY); }
 static void app_redraw(void) { gfx_forget(); }
@@ -297,6 +299,19 @@ int kp_write(const uint8_t *b, uint32_t n)         /* erased (the sound stops, 0
     }
     return 0;
 }
+/* the backup of what SAVE keeps */
+#define BK_1 'C'
+#define BK_2 'P'
+#define BK_AT KP_AT
+#define BK_LEN 1024u
+#define BK_MAGIC 0x31524143u
+#define BK_CRC 4u
+#define BK_BUSY() (cp_playing != 0)
+#define BK_ALIEN() (cp_kp_state == cp_KS_OTHER)
+#define BK_PUT(im) kp_write(im, BK_LEN)
+#define BK_LOAD() do { (void)cp_kp_open(); cp_scale_user(cp_user_bits()); } while (0)
+_Static_assert(sizeof cp_kp_im == BK_LEN, "the whole image");
+#include "backup.c"
 static void app_boot_storage(void)                      /* what an interrupted update left (what is kept: ui_boot) */
 {
     uint32_t f = irq_save(), jid = FL_FAR(fl_jedec_ram)();
