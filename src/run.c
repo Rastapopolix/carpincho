@@ -42,6 +42,7 @@ void run_pulse_in(uint32_t ms)
 }
 void run_start_in(int rewind) { ext_n = (uint32_t)(rate * 0.5f); start(rewind); }
 void run_stop_in(void) { stop(); }
+void run_song_at(uint32_t n) { eng_at(n); pc = 0; acc = 0; }    /* Song Position: that many 16ths from the top */
 void run_crow_edge(void) { edges++; }
 void run_crow_reset(void) { reset_ = 1; }
 void run_crow_key(int cents) { cents_ = cents; CP_PUBLISH(); key_ = 1; }

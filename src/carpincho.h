@@ -53,6 +53,7 @@ const uint8_t *scale_(void);                                   /* the one in use
 void eng_boot(void);
 void eng_step(note_fn out);                                    /* a 16th begins */
 void eng_run(float dt, int playing, note_fn out);              /* each block: it swims */
+void eng_at(uint32_t n);                                       /* as if n steps had gone by since PLAY */
 void eng_start(void);                                          /* PLAY: the wake and the key from their start */
 void eng_nudge(int dx, int dy), eng_to(int x, int y);          /* -1: that way stays */
 void eng_wake(int slot), eng_rec(int slot);

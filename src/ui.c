@@ -453,7 +453,7 @@ static void head(const char *t, const char *right)             /* the name, and 
         right = num(P.bpm);
         if (playing) for (k = 0; k < 4; k++) fill(95 + k, 1 + k, 1, 7 - 2 * k, 1); else { fill(95, 2, 2, 5, 2); fill(98, 2, 2, 5, 2); }
     }
-    text(right, 120 - tw(right), 1, 2); fill(0, 9, 120, 1, 1);
+    text(right, 119 - tw(right), 1, 2); fill(0, 9, 120, 1, 1);
 }
 static void dials(void)
 {

@@ -328,6 +328,7 @@
 #undef edges
 #undef edges_seen
 #undef el_
+#undef eng_at
 #undef eng_boot
 #undef eng_nudge
 #undef eng_rec
@@ -620,6 +621,7 @@
 #undef run_phase
 #undef run_pulse_in
 #undef run_rate
+#undef run_song_at
 #undef run_start_in
 #undef run_step_frames
 #undef run_stop_in

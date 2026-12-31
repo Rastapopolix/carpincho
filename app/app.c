@@ -241,9 +241,11 @@ static void cpa_midi_in(void)                           /* clock, Start, Continu
         uint32_t at = mi_r % MQ, st = midi_in_q[at] >> 8 & 0xFFu, t = midi_in_time[at];
         if (midi_render_timed && (int32_t)(t - midi_render_time) > 0) break;   /* (a later block's) */
         mi_r++;
+        if (st >= 0xF0u && st != 0xFEu && !dev_clock(st, midi_in_source[at] == 2u ? 9u : uh.on ? 2u + (midi_in_q[at] >> 4 & 7u) : 1u, fm1_ms)) { RING_PUBLISH(); continue; }   /* (another clock is followed) */
         if (st == 0xF8u) cp_run_pulse_in(midi_in_ms[at]);
         else if (st == 0xFAu || st == 0xFBu) cp_run_start_in(st == 0xFAu);
         else if (st == 0xFCu) cp_run_stop_in();
+        else if (st == 0xF2u) cp_run_song_at((midi_in_q[at] >> 16 & 0x7Fu) | (midi_in_q[at] >> 24 & 0x7Fu) << 7);
         if ((st & 0xF0u) == 0xB0u) cp_fd_heard(midi_in_source[at] == 2u ? cp_FD_TRS : uh.on ? (int)(midi_in_q[at] >> 4 & 7u) : 0, (int)(midi_in_q[at] >> 16 & 0x7Fu), (int)(midi_in_q[at] >> 24 & 0x7Fu));
         if (st >= 0x80u && st < 0xFEu && st != 0xF8u) cp_run_heard(st, midi_in_q[at] >> 16 & 0x7Fu, midi_in_q[at] >> 24 & 0x7Fu);
         RING_PUBLISH();
