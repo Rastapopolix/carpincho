@@ -21,7 +21,7 @@ WHITE.forEach((k, i) => { key[k] = "SWIM TO " + (i + 1); }); BLACK.forEach((k, i
 let x, poke = () => {}, level = () => {}, ac, gain;
 const fm = fm1($("fm"), {
   screen: "The FM-1's screen. Point at the pond, or use the arrow keys, to steer the carpincho.", hint: "Point at the pond to steer",
-  names: { btn: ["WATER", "HARMONY", "OUTPUTS", "YUZU HERE", "VOICE", "CLOCK", "POND", "TAPPED: KEEPS IT. HELD: SELECT PICKS THE POND, OCT- UNDOES", "YUZU", "WAKES", "", "A WAKE"], key, knob: ["THE PAGES", "NEAR AND FAR", "ACROSS"] },
+  names: { btn: ["WATER", "HARMONY", "OUTPUTS", "YUZU HERE", "VOICE", "CLOCK", "POND", "TAPPED: KEEPS IT. HELD: SELECT PICKS THE POND, OCT- UNDOES, FX REDOES, REC TAPS THE TEMPO", "YUZU", "WAKES", "", "A WAKE"], key, knob: ["THE PAGES", "NEAR AND FAR", "ACROSS"] },
   start: () => poke(), button: (b, d) => { poke(); x.btn(b, d); }, key: (k, d) => { poke(); x.key(k, d); }, turn: (i, d) => { poke(); x.enc(i, d); },
   master: (v) => level(v),
 });

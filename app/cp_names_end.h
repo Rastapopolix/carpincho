@@ -255,6 +255,7 @@
 #undef TW_DEEP
 #undef TW_OFF
 #undef TW_SIDE
+#undef UI_MS
 #undef UV_BARE
 #undef UV_BOOT
 #undef UV_HUB
@@ -321,6 +322,7 @@
 #undef dials
 #undef dir_
 #undef dive_
+#undef do_redo
 #undef do_undo
 #undef drop_yuzu
 #undef dv_
@@ -589,6 +591,7 @@
 #undef rb
 #undef rd
 #undef rd_
+#undef rd_n
 #undef reed_of
 #undef reeds
 #undef reset_
@@ -617,6 +620,7 @@
 #undef run_crow_edge
 #undef run_crow_key
 #undef run_crow_reset
+#undef run_ext
 #undef run_heard
 #undef run_phase
 #undef run_pulse_in
@@ -678,6 +682,7 @@
 #undef su_to
 #undef su_value
 #undef sw_
+#undef swap_
 #undef swim_t
 #undef swim_wake
 #undef sx
@@ -686,6 +691,11 @@
 #undef syn_note
 #undef syn_off
 #undef syn_run
+#undef tap_
+#undef tap_first
+#undef tap_last
+#undef tap_n
+#undef tap_tempo
 #undef text
 #undef top_
 #undef tt
@@ -711,6 +721,7 @@
 #undef ui_rgb
 #undef ui_spin
 #undef ui_stir
+#undef ui_t
 #undef ui_view
 #undef un_at
 #undef un_key

@@ -90,6 +90,7 @@ static int uh_diag_line(uint32_t i, char *b);            /* usb_host.c */
 #include "../src/synth.c"
 #include "../src/out.c"
 #include "../src/run.c"
+#define UI_MS() fm1_ms
 #include "../src/ui.c"
 /* what the app calls, by names of its own */
 enum { APP_BTNS = B_COUNT, APP_ENCS = K_COUNT, APP_PLAY = C_PLAY };

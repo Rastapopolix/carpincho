@@ -280,6 +280,7 @@
 #define dials cp_dials
 #define dir_ cp_dir_
 #define dive_ cp_dive_
+#define do_redo cp_do_redo
 #define do_undo cp_do_undo
 #define drop_yuzu cp_drop_yuzu
 #define dv_ cp_dv_
@@ -548,6 +549,7 @@
 #define rb cp_rb
 #define rd cp_rd
 #define rd_ cp_rd_
+#define rd_n cp_rd_n
 #define reed_of cp_reed_of
 #define reeds cp_reeds
 #define reset_ cp_reset_
@@ -576,6 +578,7 @@
 #define run_crow_edge cp_run_crow_edge
 #define run_crow_key cp_run_crow_key
 #define run_crow_reset cp_run_crow_reset
+#define run_ext cp_run_ext
 #define run_heard cp_run_heard
 #define run_phase cp_run_phase
 #define run_pulse_in cp_run_pulse_in
@@ -635,6 +638,7 @@
 #define su_to cp_su_to
 #define su_value cp_su_value
 #define sw_ cp_sw_
+#define swap_ cp_swap_
 #define swim_t cp_swim_t
 #define swim_wake cp_swim_wake
 #define sx cp_sx
@@ -643,6 +647,11 @@
 #define syn_note cp_syn_note
 #define syn_off cp_syn_off
 #define syn_run cp_syn_run
+#define tap_ cp_tap_
+#define tap_first cp_tap_first
+#define tap_last cp_tap_last
+#define tap_n cp_tap_n
+#define tap_tempo cp_tap_tempo
 #define text cp_text
 #define top_ cp_top_
 #define tt cp_tt
@@ -668,6 +677,7 @@
 #define ui_rgb cp_ui_rgb
 #define ui_spin cp_ui_spin
 #define ui_stir cp_ui_stir
+#define ui_t cp_ui_t
 #define ui_view cp_ui_view
 #define un_at cp_un_at
 #define un_key cp_un_key
