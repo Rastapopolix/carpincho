@@ -20,13 +20,28 @@ static int by_crow(void) { return crow_here && (P.cin == IN_CLOCK || Own.in2 == 
 void run_cmd(uint32_t c) { if (cw_ - cr_ < 16u) { cq_[cw_ & 15u] = (uint16_t)c; CP_PUBLISH(); cw_++; } }
 void run_boot(float sr) { rate = sr; }
 float run_rate(void) { return rate; }
-static void step(void) { out_clock_step(); eng_step(out_note); }
+/* SWING: every other 16th late, 0 to 25 percent of the two (shown 50 to 75). The clocks out stay even; with crow's input as the clock its pulses play as they come */
+static uint32_t sg_n; static float sg_in; static uint8_t sg_on;   /* the 16ths since the start; one that waits, and how many frames more */
+static float sg_late(void) { return by_crow() ? 0 : (float)P.swing * .02f; }   /* of a 16th */
+static void step(void)
+{
+    const float h = sg_n++ & 1u ? sg_late() : 0;
+    if (sg_on) { sg_on = 0; eng_step(out_note); }
+    out_clock_step();
+    if (h > 0) { sg_on = 1; sg_in = h * run_step_frames; } else eng_step(out_note);
+}
+static void sg_from(uint32_t n) { sg_n = n; sg_on = 0; pc = 0; acc = 0; }
+uint32_t run_len_ms(uint32_t len)                              /* a note's length: an odd number of 16ths ends on one of the other kind */
+{
+    const float h = playing && len & 1u ? sg_n & 1u ? sg_late() : -sg_late() : 0;
+    return h == 0 ? len * out_step_ms() : (uint32_t)(((float)len + h) * run_step_frames / (run_rate() / 1000.f));
+}
 static void pulse(void)
 {
     if (!pc) step();
     pc = (pc + 1u) % 6u;
 }
-static void start(int rewind) { if (rewind) { eng_start(); pc = 0; acc = 0; } playing = 1; }
+static void start(int rewind) { if (rewind) { eng_start(); sg_from(0); } playing = 1; }
 static void stop(void) { playing = 0; out_off_all(); }
 void run_pulse_in(uint32_t ms)
 {
@@ -43,7 +58,7 @@ void run_pulse_in(uint32_t ms)
 int run_ext(void) { return ext_n != 0; }                       /* a clock from outside sets the tempo now */
 void run_start_in(int rewind) { ext_n = (uint32_t)(rate * 0.5f); start(rewind); }
 void run_stop_in(void) { stop(); }
-void run_song_at(uint32_t n) { eng_at(n); pc = 0; acc = 0; }    /* Song Position: that many 16ths from the top */
+void run_song_at(uint32_t n) { eng_at(n); sg_from(n); }    /* Song Position: that many 16ths from the top */
 void run_crow_edge(void) { edges++; }
 void run_crow_reset(void) { reset_ = 1; }
 void run_crow_key(int cents) { cents_ = cents; CP_PUBLISH(); key_ = 1; }
@@ -64,7 +79,7 @@ void run_block(uint32_t n)
         else if (c >> 12 == C_WAKE >> 12) eng_wake((int)(c & 3u) % NWK);
         else if (c >> 12 == C_REC >> 12) eng_rec((int)(c & 3u) % NWK);
     }
-    if (reset_) { reset_ = 0; eng_start(); pc = 0; acc = 0; }
+    if (reset_) { reset_ = 0; eng_start(); sg_from(0); }
     if (key_) {                                                /* volts, in cents from C; between two notes it stays */
         const int c = cents_ + 1200000 + 50, near = c % 100 - 50; key_ = 0;
         if (near > -40 && near < 40) P.root = (uint8_t)(c / 100 % 12);
@@ -83,6 +98,7 @@ void run_block(uint32_t n)
             while (acc <= 0) { out_midi_rt(0xF8u); pulse(); acc += per; }
         }
     }
+    if (playing && sg_on && (sg_in -= (float)n) <= 0) { sg_on = 0; eng_step(out_note); }
     out_tick((uint32_t)((float)n * 256000.f / rate));
 }
 int run_phase(void)
@@ -91,6 +107,8 @@ int run_phase(void)
     if (!playing || by_crow()) return 0;
     f = (float)((pc + 5u) % 6u);
     if (!ext_n) f += 1.f - acc * 6.f / run_step_frames;
-    f *= 256.f / 6.f;
+    f /= 6.f;
+    { const float h = sg_late(); if (h > 0) f = sg_n & 1u ? f / (1.f + h) : sg_on ? (1.f + f) / (1.f + h) : (f - h) / (1.f - h); }   /* (since what sounded last) */
+    f *= 256.f;
     return f < 0 ? 0 : f > 255.f ? 255 : (int)f;
 }

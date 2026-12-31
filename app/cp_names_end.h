@@ -246,6 +246,7 @@
 #undef TO_OFF
 #undef TO_RATE
 #undef TO_RVRB
+#undef TO_SWING
 #undef TO_TIME
 #undef TO_VEL
 #undef TO_VOICE
@@ -622,6 +623,7 @@
 #undef run_crow_reset
 #undef run_ext
 #undef run_heard
+#undef run_len_ms
 #undef run_phase
 #undef run_pulse_in
 #undef run_rate
@@ -645,6 +647,11 @@
 #undef seed
 #undef seed_t
 #undef setup
+#undef sg_from
+#undef sg_in
+#undef sg_late
+#undef sg_n
+#undef sg_on
 #undef shade
 #undef shift_c
 #undef show_t

@@ -160,7 +160,7 @@ void out_clock_step(void)
 void out_note(int voice, int midi, int vel)
 {
     const dest_t *c = &P.o[voice < 4 ? voice : V_YOU];         /* (a yuzu rings where you play) */
-    uint32_t ms = (uint32_t)(c->len ? c->len : 1) * out_step_ms(), lv = (uint32_t)vel * 50u / 127u;
+    uint32_t ms = run_len_ms(c->len ? c->len : 1u), lv = (uint32_t)vel * 50u / 127u;
     char b[128], *d = b;
     int i, v;
 #ifndef CP_MONITOR                                             /* (the browser: everything heard there too) */

@@ -29,6 +29,7 @@ typedef struct {                                               /* what a project
     uint8_t echo, time, fdbk, rvrb;
     uint8_t tone[2], ratio[2], atk[2], dec[2], snd[2];         /* the birds', yours; snd: SD_ */
     uint8_t ink, day, mclk, cclk, cin;                         /* the colours, on paper; MIDI clock out; crow's clock output (0 none); input 1 the clock */
+    uint8_t swing;                                             /* 0 .. 25: every other 16th so much of the two later */
     dest_t o[4];
     yuzu_t z[NYZ];
     wake_t w[NWK];

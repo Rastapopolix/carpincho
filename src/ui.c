@@ -90,7 +90,7 @@ void ui_pond(int n)                                            /* a pond, its co
     const seed_t *s = &SEED[n % NPOND];
     int i;
     P.ver = 1; P.home = (uint8_t)(n % NPOND);
-    P.bpm = s->bpm; P.root = s->root; P.scale = s->scale; P.stack = s->stack; P.lead = 1; P.how = s->how; P.rate = s->rate; P.twin = s->twin; P.dive = 0; P.order = OR_BIRDS; P.octs = 1;
+    P.bpm = s->bpm; P.swing = 0; P.root = s->root; P.scale = s->scale; P.stack = s->stack; P.lead = 1; P.how = s->how; P.rate = s->rate; P.twin = s->twin; P.dive = 0; P.order = OR_BIRDS; P.octs = 1;
     P.echo = s->echo; P.time = s->time; P.fdbk = s->fdbk; P.rvrb = s->rvrb;
     P.tone[0] = s->tb; P.ratio[0] = s->rb; P.atk[0] = s->ab; P.dec[0] = s->db; P.tone[1] = s->ty; P.ratio[1] = s->ry; P.atk[1] = s->ay; P.dec[1] = s->dy; P.snd[0] = P.snd[1] = SD_FM;
     for (i = 0; i < 4; i++) P.on[i] = 1;
@@ -108,7 +108,7 @@ static uint32_t stir;
 void ui_stir(uint32_t t) { stir = t; }
 /* ---- what is kept (keep.c): the pond, its wakes and yuzu, the outputs, and the settings ---- */
 /* what a fader sets (faders.c). FIXED: only add to the end */
-enum { TO_OFF, TO_X, TO_Y, TO_VOICE, TO_ECHO = TO_VOICE + 8, TO_TIME, TO_FDBK, TO_RVRB, TO_DIVE, TO_RATE, TO_BPM, TO_VEL, FD_TOP = TO_VEL + 4 };   /* TO_VOICE: the birds' TONE, RATIO, ATTACK and DECAY, then yours */
+enum { TO_OFF, TO_X, TO_Y, TO_VOICE, TO_ECHO = TO_VOICE + 8, TO_TIME, TO_FDBK, TO_RVRB, TO_DIVE, TO_RATE, TO_BPM, TO_VEL, TO_SWING = TO_VEL + 4, FD_TOP };   /* TO_VOICE: the birds' TONE, RATIO, ATTACK and DECAY, then yours */
 static const uint8_t FD_0[16] = {TO_X, TO_Y, TO_VOICE, TO_VOICE + 2, TO_VOICE + 3, TO_VOICE + 4, TO_VOICE + 6, TO_VOICE + 7, TO_ECHO, TO_FDBK, TO_RVRB, TO_DIVE, TO_VEL, TO_VEL + 1, TO_VEL + 2, TO_VEL + 3};
 static const char *fd_name(int to); static void fd_set(int to, int v);   /* ui.c's */
 #include "host.c"
@@ -128,7 +128,7 @@ static const struct { uint8_t at, lo, hi; } KSET[] = {         /* part 1, a byte
     {AT(twin), 0, TW_COUNT - 1}, {AT(dive), 0, 100}, {AT(order), 0, OR_COUNT - 1}, {AT(octs), 1, 2}, {AT(on), 0, 1}, {AT(on) + 1, 0, 1}, {AT(on) + 2, 0, 1}, {AT(on) + 3, 0, 1},
     {AT(echo), 0, 100}, {AT(time), 0, NTIME - 1}, {AT(fdbk), 0, 100}, {AT(rvrb), 0, 100}, {AT(tone), 0, 100}, {AT(tone) + 1, 0, 100}, {AT(ratio), 0, NRATIO - 1}, {AT(ratio) + 1, 0, NRATIO - 1},
     {AT(atk), 0, 100}, {AT(atk) + 1, 0, 100}, {AT(dec), 0, 100}, {AT(dec) + 1, 0, 100}, {AT(ink), 0, NINK - 1}, {AT(day), 0, 1}, {AT(mclk), 0, 1}, {AT(cclk), 0, 4}, {AT(cin), 0, IN_COUNT - 1},
-    {AT(snd), 0, SD_COUNT - 1}, {AT(snd) + 1, 0, SD_COUNT - 1}};
+    {AT(snd), 0, SD_COUNT - 1}, {AT(snd) + 1, 0, SD_COUNT - 1}, {AT(swing), 0, 25}};
 enum { KP_SET = 1, KP_OUTS, KP_YUZU, KP_WAKE, KP_OWN, KP_PORTS, KP_FADERS };   /* PORTS: which device is at each of the four (pt_.id), then each voice's */
 static void own_out(uint8_t *b), own_in(const uint8_t *b, uint32_t n);   /* setup.c */
 static void kp_out(void)
@@ -313,7 +313,7 @@ static void out_turn(dest_t *o, int s)                         /* one step: MIDI
 /* the faders (faders.c): what each number sets */
 static const char *fd_name(int to)
 {
-    static const char *const N[FD_TOP] = {"OFF", "SWIM ACROSS", "SWIM HIGHER", "BIRDS TONE", "BIRDS RATIO", "BIRDS ATK", "BIRDS DEC", "YOUR TONE", "YOUR RATIO", "YOUR ATTACK", "YOUR DECAY", "ECHO", "ECHO TIME", "FEEDBACK", "REVERB", "DIVE", "RATE", "BPM", "BIRD 1 VEL", "BIRD 2 VEL", "BIRD 3 VEL", "YOUR VEL"};
+    static const char *const N[FD_TOP] = {"OFF", "SWIM ACROSS", "SWIM HIGHER", "BIRDS TONE", "BIRDS RATIO", "BIRDS ATK", "BIRDS DEC", "YOUR TONE", "YOUR RATIO", "YOUR ATTACK", "YOUR DECAY", "ECHO", "ECHO TIME", "FEEDBACK", "REVERB", "DIVE", "RATE", "BPM", "BIRD 1 VEL", "BIRD 2 VEL", "BIRD 3 VEL", "YOUR VEL", "SWING"};
     return N[to >= 0 && to < FD_TOP ? to : 0];
 }
 static void fd_set(int to, int v)
@@ -322,7 +322,7 @@ static void fd_set(int to, int v)
     if (to == TO_X || to == TO_Y) { const uint32_t at = (uint32_t)((v * (DEG - 1) + 63) / 127); run_cmd(to == TO_X ? C_TO | at << 6 | 63u : C_TO | 63u << 6 | at); woke(); return; }
     change(0xE000u);                                           /* (all the faders are one step of undo) */
     if (q >= 0 && q < 8) { const int w = q >> 2; switch (q & 3) { case 0: P.tone[w] = (uint8_t)pc; break; case 1: P.ratio[w] = (uint8_t)(v * NRATIO / 128); break; case 2: P.atk[w] = (uint8_t)pc; break; default: P.dec[w] = (uint8_t)pc; break; } return; }
-    if (to >= TO_VEL) { P.o[(to - TO_VEL) & 3].vel = (uint8_t)lim(v, 4, 124); return; }
+    if (to >= TO_VEL && to < TO_SWING) { P.o[(to - TO_VEL) & 3].vel = (uint8_t)lim(v, 4, 124); return; }
     switch (to) {
     case TO_ECHO: P.echo = (uint8_t)pc; break;
     case TO_TIME: P.time = (uint8_t)(v * NTIME / 128); break;
@@ -331,6 +331,7 @@ static void fd_set(int to, int v)
     case TO_DIVE: P.dive = (uint8_t)pc; break;
     case TO_RATE: P.rate = (uint8_t)(v * NRATE / 128); break;
     case TO_BPM: P.bpm = (uint8_t)(40 + (v * 180 + 63) / 127); break;
+    case TO_SWING: P.swing = (uint8_t)(v * 26 / 128); break;
     default: break;
     }
 }
@@ -341,7 +342,7 @@ static int fd_of(int k)                                        /* a knob of this
     if (page == PG_VOICE && vs < 2) return TO_VOICE + 4 * vs + k;
     if (page == PG_WATER) return WA[k];
     if (page == PG_OUT && k == 3) return TO_VEL + os;
-    return page == PG_CLOCK && !k ? TO_BPM : 0;
+    return page != PG_CLOCK ? 0 : !k ? TO_BPM : k == 1 ? TO_SWING : 0;
 }
 static void knob(int k, int d)
 {
@@ -351,7 +352,7 @@ static void knob(int k, int d)
     if (page == PG_ABOUT) return;
     if (page == PG_YUZU && !z->on) { say("LFO DROPS ONE"); return; }
     if (page == PG_WAKE && L.rec) return;
-    if (page == PG_CLOCK && k) return;
+    if (page == PG_CLOCK && k > 1) return;
     change(0x100u + (uint32_t)page * 64u + (uint32_t)(page == PG_WAKE ? ws : page == PG_YUZU ? zs : page == PG_OUT ? os : page == PG_VOICE ? vs : page == PG_POND ? ln : 0) * 4u + (uint32_t)k);
     if (page == PG_POND && ln) {                               /* HOME again: LINE */
         if (k == 0) P.order = (uint8_t)turn(P.order, d, OR_COUNT); else if (k == 1) P.octs = add(P.octs, d, 1, 2); else return;
@@ -389,6 +390,7 @@ static void knob(int k, int d)
     case PG_OUT * 4 + 2: o->len = add(o->len, d, 1, 64); break;
     case PG_OUT * 4 + 3: o->vel = add(o->vel, 4 * d, 4, 124); break;
     case PG_CLOCK * 4: P.bpm = add(P.bpm, d, 40, 220); break;
+    case PG_CLOCK * 4 + 1: P.swing = add(P.swing, d, 0, 25); break;
     default: break;
     }
 }
@@ -513,7 +515,7 @@ static void dials(void)
         if (o->out == O_CROW) list(1, "OUTS", CR[o->och % CR_COUNT]); else if (o->out != O_FM1) list(1, o->out == O_MIDI ? "CH" : "VOIC", o->och ? num(o->och) : "ANY");
         if (o->out == O_MIDI || o->out == O_JF || (o->out == O_CROW && (o->och == CR_12E || o->och == CR_34E))) dial(2, "LEN", num(o->len), (o->len - 1) * 1000 / 63);
         dial(3, "VEL", num(o->vel), o->vel * 8); break;
-    case PG_CLOCK: dial(0, "BPM", num(P.bpm), (P.bpm - 40) * 1000 / 180); text("CLOCKS IN, OUT", 34, 16, 2); text("HOLD HOME", 34, 27, 2); break;
+    case PG_CLOCK: dial(0, "BPM", num(P.bpm), (P.bpm - 40) * 1000 / 180); dial(1, "SWNG", num(50 + P.swing), P.swing * 40); text("CLOCKS:", 64, 16, 2); text("HOLD HOME", 64, 27, 2); break;
     default: break;
     }
     row_draw();
