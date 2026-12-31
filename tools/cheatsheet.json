@@ -1,0 +1,200 @@
+{
+ "name": "CARPINCHO",
+ "url": "rastapopolix.github.io/carpincho/",
+ "ink": "#643c08",
+ "icon": "icon.svg",
+ "tag": "SWIM, AND IT PLAYS · CHEAT SHEET",
+ "columns": [
+  [
+   {
+    "title": "SWIM",
+    "rows": [
+     [
+      "PLAY",
+      "Start and stop. Stopped, you still hear each place you swim to"
+     ],
+     [
+      "PRESETS",
+      "Across the pond: the chord, a note for each of three birds"
+     ],
+     [
+      "ALGORITHM",
+      "Near and far: your melody"
+     ],
+     [
+      "White keys",
+      "Straight to a column. OCT- and OCT+ move them along"
+     ],
+     [
+      "SELECT",
+      "The pages, one after another"
+     ]
+    ]
+   },
+   {
+    "title": "BLACK KEYS",
+    "text": "From the left. Tapped, a move stays on; held, until you let go.",
+    "rows": [
+     [
+      "1 DIVE",
+      "Darker, more echo and reverb"
+     ],
+     [
+      "2 TWIN",
+      "A second animal at your side, mirrored"
+     ],
+     [
+      "3 SPILL",
+      "The chord a note at a time"
+     ],
+     [
+      "4 HOLD",
+      "The birds keep their chord, your melody goes on"
+     ],
+     [
+      "5-7 BIRD 1-3",
+      "Off, or back"
+     ],
+     [
+      "8 YOU",
+      "Off, or back"
+     ],
+     [
+      "9-11 WAKE A-C",
+      "Starts that wake; again, stops it"
+     ]
+    ]
+   },
+   {
+    "title": "A WAKE: RECORD A SWIM",
+    "text": "SEQ picks the wake. REC, swim, REC: it loops, up to 8 bars."
+   },
+   {
+    "title": "YUZU",
+    "text": "LFO drops one where you are, or takes that one out. Swim over it: it rings, or moves the key. ARP goes through them."
+   }
+  ],
+  [
+   {
+    "title": "SAVE",
+    "rows": [
+     [
+      "Tapped",
+      "Keeps it all"
+     ],
+     [
+      "+ SELECT",
+      "Another pond"
+     ],
+     [
+      "+ OCT-",
+      "Undo, eight steps"
+     ],
+     [
+      "+ FX",
+      "Redo"
+     ],
+     [
+      "+ REC",
+      "Tap the tempo"
+     ],
+     [
+      "+ GLO",
+      "Night or day"
+     ],
+     [
+      "+ OCT+",
+      "The next colours"
+     ],
+     [
+      "+ HOME",
+      "ABOUT: the build, the manual's code"
+     ],
+     [
+      "+ a fader",
+      "Learns it, for the knob you turned last"
+     ]
+    ]
+   },
+   {
+    "title": "BUTTONS",
+    "rows": [
+     [
+      "Page button",
+      "Its page; pressed again, the next, or the next of that kind"
+     ],
+     [
+      "ENV again",
+      "The next voice: birds 1 to 3, then you"
+     ],
+     [
+      "OCT-, OCT+",
+      "The keys a step down or up the pond"
+     ],
+     [
+      "OCT+ held",
+      "Help: what the page is. Then turn a knob, or press a button or key, for what that does. Nothing changes until you let go"
+     ]
+    ]
+   },
+   {
+    "title": "SETTINGS",
+    "text": "Hold HOME. KNOB 1 picks a row, KNOB 2 changes it, OCT+ is the next value or goes in, OCT- goes back: @SETTINGS@. Tap SAVE to keep them."
+   }
+  ]
+ ],
+ "groups": [
+  [
+   "HOME",
+   [
+    "POND",
+    "LINE"
+   ]
+  ],
+  [
+   "SEQ",
+   [
+    "WAKE"
+   ]
+  ],
+  [
+   "ARP",
+   [
+    "YUZU"
+   ]
+  ],
+  [
+   "SEL",
+   [
+    "HARMONY",
+    "SCALE"
+   ]
+  ],
+  [
+   "EDIT",
+   [
+    "VOICE",
+    "SOUND"
+   ]
+  ],
+  [
+   "FX",
+   [
+    "WATER"
+   ]
+  ],
+  [
+   "ENV",
+   [
+    "OUT"
+   ]
+  ],
+  [
+   "GLO",
+   [
+    "CLOCK"
+   ]
+  ]
+ ],
+ "note": "EDIT again: VOICE for you."
+}

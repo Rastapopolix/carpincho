@@ -9,5 +9,6 @@ gcc -g -O1 -w -Isrc -Itests -fsanitize=address,undefined tests/land_test.c src/e
 ./build/land_test
 python3 tests/app_host.py tests/app_test.c build/app_test
 ./build/app_test
+python3 tools/cheatsheet.py --check
 python3 tools/screens.py > /dev/null                    # (the QR code is read back from these)
 python3 tests/about_qr_test.py
