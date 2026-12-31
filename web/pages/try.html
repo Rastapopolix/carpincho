@@ -1,9 +1,12 @@
 <style>
 .wrap { max-width: 1120px; } #fm canvas { cursor: crosshair; touch-action: none; }
 .spy { border: 2px solid var(--dim); padding: 12px; min-height: 11.5em; font-size: 14px; line-height: 1.5; color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; }
+.recs { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; margin: 24px 0 8px; } .recs label { font: 16px/1 var(--px); text-transform: uppercase; color: var(--ink); cursor: pointer; padding: 12px 0; } .recs input { accent-color: var(--ink); width: 18px; height: 18px; vertical-align: -3px; margin: 0 8px 0 0; }
 </style>
 <h1 style="margin-top:12px">Try it</h1><p>Switch it on, press PLAY, then point at the pond, or turn PRESETS and ALGORITHM: drag up or down. This is the firmware's own code and sound.</p>
 <div id="fm"></div>
+<div class="recs"><button type="button" class="btn" id="rec" aria-pressed="false">RECORD</button><label><input type="radio" name="what" value="screen" checked>THE SCREEN</label><label><input type="radio" name="what" value="fm1" id="whole">THE WHOLE FM-1</label></div>
+<p class="note" id="recsay" role="status">A video of it, with the sound, for your downloads.</p>
 <p class="note" style="margin-top:14px">Shift-click holds a button or a key down: SAVE, then turn SELECT for another pond. No sound on an iPhone? Turn silent mode off.</p>
 <section><h2>Try this first</h2><ol><li>Press <b>PLAY</b>. Turn <b>PRESETS</b>: the birds change chord. Turn <b>ALGORITHM</b>: your melody climbs.</li><li>Hold <b>DIVE</b>, the first key of the top row, then let go.</li><li>Press <b>REC</b>, swim for a bar or two, press <b>REC</b> again. It loops. Steer against it.</li><li>Press <b>LFO</b> to drop a yuzu where you are, and swim back through it.</li><li>Turn <b>SELECT</b> for the other pages. Hold <b>SAVE</b> and turn it for another pond.</li></ol></section>
 <section><h2>The top row</h2><dl><dt>1 to 4</dt><dd>DIVE, TWIN, SPILL, HOLD: tap one and it stays, hold one and it ends when you let go</dd><dt>5 to 8</dt><dd>BIRD 1, BIRD 2, BIRD 3, YOU: send that voice off, or call it back</dd><dt>9 to 11</dt><dd>WAKE A, B, C: start a recorded swim, or stop it</dd></dl><p>The bottom row swims to a column. Each control's name shows under the FM-1.</p></section>
@@ -12,15 +15,17 @@
 <script type="module">
 import { load, look, painter, css } from "../pond.js";
 import { fm1, WHITE, BLACK } from "../shell.js";
+import { recorder } from "../record.js";
 const $ = (i) => document.getElementById(i), BN = ["DIVE", "TWIN", "SPILL", "HOLD", "BIRD 1", "BIRD 2", "BIRD 3", "YOU", "WAKE A", "WAKE B", "WAKE C"], key = {};
 WHITE.forEach((k, i) => { key[k] = "SWIM TO " + (i + 1); }); BLACK.forEach((k, i) => { key[k] = BN[i]; });
-let x, poke = () => {}, level = () => {};
+let x, poke = () => {}, level = () => {}, ac, gain;
 const fm = fm1($("fm"), {
   screen: "The FM-1's screen. Point at the pond, or use the arrow keys, to steer the carpincho.", hint: "Point at the pond to steer",
   names: { btn: ["WATER", "HARMONY", "OUTPUTS", "YUZU HERE", "VOICE", "CLOCK", "POND", "TAPPED: KEEPS IT. HELD: SELECT PICKS THE POND, OCT- UNDOES", "YUZU", "WAKES", "", "A WAKE"], key, knob: ["THE PAGES", "NEAR AND FAR", "ACROSS"] },
   start: () => poke(), button: (b, d) => { poke(); x.btn(b, d); }, key: (k, d) => { poke(); x.key(k, d); }, turn: (i, d) => { poke(); x.enc(i, d); },
   master: (v) => level(v),
 });
+recorder({ root: $("fm"), canvas: fm.canvas, button: $("rec"), say: (s) => { $("recsay").textContent = s; }, name: "carpincho", whole: () => $("whole").checked, audio: () => (ac && fm.isOn() ? { ac: ac, node: gain } : null) });
 fm.canvas.id = "cv"; fm.canvas.className = "pix"; fm.canvas.tabIndex = 0; fm.canvas.setAttribute("role", "application");
 WebAssembly.instantiate(await load(), {}).then(({ exports }) => {
   x = exports;
@@ -30,7 +35,7 @@ WebAssembly.instantiate(await load(), {}).then(({ exports }) => {
   x.boot(44100); let kept = x.saved();
   setInterval(() => { if (x.saved() === kept) return; kept = x.saved(); try { localStorage.setItem(KEPT, btoa(String.fromCharCode(...store()))); } catch (_) {} }, 500);
   look(x); addEventListener("themechange", () => look(x));
-  let ac, gain, vol = 0.8, heard = 0;
+  let vol = 0.8, heard = 0;
   const wake = () => {
     if (!ac) { const A = window.AudioContext || window.webkitAudioContext; if (!A) return;
       try { ac = new A(); x.rate(ac.sampleRate); gain = ac.createGain(); gain.gain.value = vol; const sp = ac.createScriptProcessor(1024, 0, 2);
