@@ -8,7 +8,8 @@
 #include <string.h>
 static int16_t mem[SYN_MEM / 2];
 static char lg[90000]; static int bad, fuzz, nnote, heard_v[5], last_m[5];
-void host_midi(uint32_t p) { char b[32]; if (fuzz) return; sprintf(b, "%02X.%d.%d ", p >> 8 & 255, p >> 16 & 127, p >> 24); strcat(lg, b); }
+static int sg_on_; static void sg_put(uint32_t p);
+void host_midi(uint32_t p) { char b[32]; if (sg_on_) { sg_put(p); return; } if (fuzz) return; sprintf(b, "%02X.%d.%d ", p >> 8 & 255, p >> 16 & 127, p >> 24); strcat(lg, b); }
 static void ok(const char *n, int v) { printf("%s %s\n", v ? "ok  " : "FAIL", n); if (!v) bad = 1; }
 static void is(const char *n, const char *w) { int g = !strcmp(lg, w); ok(n, g); if (!g) printf("  got  %s\n  want %s\n", lg, w); }
 static void out(int v, int m, int vel) { (void)vel; nnote++; heard_v[v]++; last_m[v] = m; }
@@ -62,6 +63,38 @@ static void kept_test(void)
     }
     ok("3000 saves of noise: every value in its range, and it plays", fine);
     fl_bad = 1; memset(fl_, 255, sizeof fl_); ui_boot(); tapped(); fl_bad = 0; ok("a chip that takes nothing: nothing breaks", 1); memset(fl_, 255, sizeof fl_);
+}
+/* SWING: where the notes, their ends and the clock's pulses fall, in frames (a block is 32, and each may be up to one early) */
+static long sg_t; static struct { long t; uint32_t st; } sg_e[4000]; static int sg_n_;
+static void sg_play(long frames) { long to = sg_t + frames; while (sg_t < to) { run_block(32); sg_t += 32; } }
+static int sg_near(long a, float b) { return a > b - 70 && a < b + 40; }
+static void sg_put(uint32_t p) { const uint32_t s = p >> 8 & 255u; if (sg_n_ < 4000) { sg_e[sg_n_].t = sg_t; sg_e[sg_n_++].st = s >= 0xF0u ? s : p >> 24 && (s & 0xF0u) == 0x90u ? 0x90u : 0x80u; } }
+/* the k-th note on, off or pulse is where the swing has it */
+static int sg_fine(int sw, float s, int len)
+{
+    int i, on = 0, off = 0, pl = 0, good = 1; const float h = (float)sw * .02f;
+    for (i = 0; i < sg_n_; i++) {
+        if (sg_e[i].st == 0x90) { good &= sg_near(sg_e[i].t, s * ((float)on + (on & 1 ? h : 0))); on++; }
+        else if (sg_e[i].st == 0x80) { const int e = off + len; const float d = (float)sg_e[i].t - s * ((float)e + (e & 1 ? h : 0)); good &= d < 40 && d > s * -.12f; off++; }
+        else if (sg_e[i].st == 0xF8) { good &= sg_near(sg_e[i].t, s * (float)pl / 6.f); pl++; }
+    }
+    return good && on > 60 && off > 58 && pl > 380;
+}
+static void swing_test(void)
+{
+    static const uint8_t SW[5] = {0, 1, 8, 16, 25}; int i, k, good, a, b; float per;
+    for (k = 0, good = 1; k < 5; k++) { fresh(); P.root = 0; crow_here = 0; for (i = 0; i < 3; i++) P.on[i] = 0; P.how = H_CHORD; P.rate = 4; P.bpm = 60; P.o[3] = (dest_t){O_MIDI, 1, 1, 127}; run_block(32); lg[0] = 0; eng_to(3, 7); P.mclk = 1; P.bpm = (uint8_t)(60 + 30 * k); P.swing = SW[k]; run_block(32); sg_n_ = 0; sg_t = 0; sg_on_ = 1; run_cmd(C_PLAY); per = 44100.f * 15.f / (float)P.bpm; sg_play((long)(per * 65.f)); sg_on_ = 0;
+        good &= sg_fine(SW[k], per, 1); run_cmd(C_PLAY); run_block(32); }
+    ok("SWING: every other 16th late by as much as it says, the clock out even", good);
+    /* a clock in: the same, by its pulses; Stop between a pulse and its late note, Continue: none lost */
+    fresh(); P.root = 0; crow_here = 0; for (i = 0; i < 3; i++) P.on[i] = 0; P.how = H_CHORD; P.rate = 4; P.bpm = 60; P.o[3] = (dest_t){O_MIDI, 1, 1, 127}; run_block(32); lg[0] = 0; eng_to(3, 7); P.swing = 25; sg_n_ = 0; sg_t = 0; sg_on_ = 1; run_start_in(1); for (i = 0; i < 6 * 32; i++) { run_pulse_in((uint32_t)(5000 + i * 21)); sg_play(926); if (i == 6 * 9) { run_stop_in(); sg_play(4000); run_start_in(0); } }
+    for (i = a = b = 0; i < sg_n_; i++) if (sg_e[i].st == 0x90) a++; ok("  a MIDI clock in: 32 notes in 32 16ths, one Stop and Continue among them", a >= 32 && a <= 33);
+    { long w0 = 0, w1 = 0, was = -1; int c = 0; for (i = 0; i < sg_n_; i++) if (sg_e[i].st == 0x90) { if (c > 13) { if (c & 1) w0 += sg_e[i].t - was; else w1 += sg_e[i].t - was; } was = sg_e[i].t; c++; } ok("  long, short, long, short", (float)w0 > (float)w1 * 2.5f && (float)w0 < (float)w1 * 3.6f); }
+    run_stop_in(); sg_on_ = 0; run_block(32); ms(700);
+    /* from the top again while one waits: it does not sound late over the start */
+    fresh(); P.root = 0; crow_here = 0; for (i = 0; i < 3; i++) P.on[i] = 0; P.how = H_CHORD; P.rate = 4; P.bpm = 60; P.o[3] = (dest_t){O_MIDI, 1, 1, 127}; run_block(32); lg[0] = 0; eng_to(3, 7); P.swing = 25; run_cmd(C_PLAY); ms(300); run_crow_reset(); sg_n_ = 0; sg_t = 0; sg_on_ = 1; sg_play(11025); for (i = a = 0; i < sg_n_; i++) a += sg_e[i].st == 0x90; ok("  back to the top: one note in the first 16th", a == 1); run_cmd(C_PLAY); run_block(32); sg_on_ = 0;
+    /* what the picture is moved by: on through each step, never back but at a new one */
+    fresh(); P.root = 0; crow_here = 0; for (i = 0; i < 3; i++) P.on[i] = 0; P.how = H_CHORD; P.rate = 4; P.bpm = 60; P.o[3] = (dest_t){O_MIDI, 1, 1, 127}; run_block(32); lg[0] = 0; eng_to(3, 7); P.swing = 20; run_cmd(C_PLAY); run_block(32); { int was = run_phase(), n = 0; for (i = 0, good = 1; i < 11025 * 8 / 32; i++) { run_block(32); k = run_phase(); if (k < was - 2) { n++; good &= was > 240 && k < 12; } was = k; } ok("  the step's place runs evenly from one note to the next", good && n >= 7 && n <= 8); } run_cmd(C_PLAY); run_block(32); P.swing = 0; P.mclk = 0;
 }
 int main(void)
 {
@@ -196,6 +229,7 @@ int main(void)
     sound_test();
     kept_test();
     /* another host's rate (Andamento: 48 kHz): a step's length in ms the same */
+    swing_test();
     run_boot(48000); P.bpm = 60; run_block(32); ok("48 kHz: a 16th at 60 BPM is still 250 ms", out_step_ms() == 250u);
     run_boot(44100); P.bpm = 60; run_block(32); ok("  and at 44.1 kHz", out_step_ms() == 250u);
     puts(bad ? "FAILED" : "all passed"); return bad;

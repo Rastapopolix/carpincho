@@ -210,6 +210,7 @@
 #define TO_OFF cp_TO_OFF
 #define TO_RATE cp_TO_RATE
 #define TO_RVRB cp_TO_RVRB
+#define TO_SWING cp_TO_SWING
 #define TO_TIME cp_TO_TIME
 #define TO_VEL cp_TO_VEL
 #define TO_VOICE cp_TO_VOICE
@@ -580,6 +581,7 @@
 #define run_crow_reset cp_run_crow_reset
 #define run_ext cp_run_ext
 #define run_heard cp_run_heard
+#define run_len_ms cp_run_len_ms
 #define run_phase cp_run_phase
 #define run_pulse_in cp_run_pulse_in
 #define run_rate cp_run_rate
@@ -603,6 +605,11 @@
 #define seed cp_seed
 #define seed_t cp_seed_t
 #define setup cp_setup
+#define sg_from cp_sg_from
+#define sg_in cp_sg_in
+#define sg_late cp_sg_late
+#define sg_n cp_sg_n
+#define sg_on cp_sg_on
 #define shade cp_shade
 #define shift_c cp_shift_c
 #define show_t cp_show_t
