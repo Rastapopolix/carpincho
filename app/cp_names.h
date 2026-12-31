@@ -287,6 +287,7 @@
 #define edges cp_edges
 #define edges_seen cp_edges_seen
 #define el_ cp_el_
+#define eng_at cp_eng_at
 #define eng_boot cp_eng_boot
 #define eng_nudge cp_eng_nudge
 #define eng_rec cp_eng_rec
@@ -579,6 +580,7 @@
 #define run_phase cp_run_phase
 #define run_pulse_in cp_run_pulse_in
 #define run_rate cp_run_rate
+#define run_song_at cp_run_song_at
 #define run_start_in cp_run_start_in
 #define run_step_frames cp_run_step_frames
 #define run_stop_in cp_run_stop_in

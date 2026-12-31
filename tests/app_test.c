@@ -29,6 +29,15 @@ static char got[2000]; static void crow_read(void) { unsigned n = 0, k; while (n
 static unsigned out_n(unsigned st) { unsigned i, c = 0; for (i = mo_r; i != mo_w; i++) c += (midi_out_q[i % MQ_] >> 8 & 0xFF) == st; return c; }
 static void run_(unsigned n) { unsigned k; for (k = 0; k < n; k += 40) { audio(40); app_frame(fm1_ms); } }
 static void pic_(const char *n) { char b[60]; FILE *f; sprintf(b, "build/%s.raw", n); f = fopen(b, "wb"); fwrite(cp_fb, 1, 14400, f); fclose(f); }
+#define BK_OK(w, t) ok(w, t)
+#define BK_SECTOR (chip + 0xF9000)
+#define BK_TURN() app_service(fm1_ms)
+#define BK_PLAY() do { cp_run_cmd(cp_C_PLAY); audio(100); } while (0)
+#define BK_STOP() BK_PLAY()
+#define BK_SAME() (cp_P.bpm == 151)
+#define BK_CHANGE() (cp_P.bpm = 60)
+#define BK_AGAIN() app_boot_state()
+#include "backup_check.h"
 int main(void)
 {
     unsigned i, lit = 0, other = 0;
@@ -94,9 +103,20 @@ int main(void)
       hold(9); CC_(2, 32, 3); let(9); ok("  SAVE held: its CC onto this one, the other gets its old one", cp_fd_cc[11] == 32 && cp_fd_cc[0] == 43); enc(5, 1); ok("  KNOB 4: from one device", cp_fd_from == 2); { const uint8_t q = cp_P.echo; CC_(3, 40, 1); ok("  the others are not heard", cp_P.echo == q); }
       { uint8_t b[cp_FD_KEPT], c[cp_FD_KEPT]; cp_fd_out(b); cp_fd_boot(); cp_fd_in(b, cp_FD_KEPT); cp_fd_out(c); ok("  kept, and back", !memcmp(b, c, sizeof b)); cp_fd_boot(); } btn(0); ok("  OCT-: the list", cp_menu_ == 1); run_(40); pic_("list"); cp_menu_ = 0;
       for (k = 0; k < 4; k++) uh_d[k].addr = 0; uh_crow = 0; cp_host_wants = 0; uh.on = 0; app_usb_host(); run_(80); cp_page = pg; cp_P.bpm = was; run_(2000); }
+    #define STEP_ ((int)cp_s16)
+    {   /* one clock at a time, and in step after a Stop inside a 16th (the audit of 2026-12-31) */
+        #define RT_(st, from) midi_enqueue(0xFu | (unsigned)(st) << 8, from)
+        #define PULSES_(n, both) do { int z_; for (z_ = 0; z_ < (n); z_++) { RT_(0xF8, 2u); audio(10); if (both) RT_(0xF8, 1u); audio(10); if (STEP_ != was_) { was_ = STEP_; got_++; } } } while (0)
+        int was_, got_ = 0, cut; audio(1000); RT_(0xFA, 2u); was_ = STEP_; PULSES_(48, 0); got_ = 0; PULSES_(96, 0); ok("a clock by TRS: 16 steps in 96 pulses", got_ == 16);
+        got_ = 0; PULSES_(96, 1); ok("  one by USB as well: still 16", got_ == 16); RT_(0xFA, 1u); RT_(0xFC, 1u); audio(5); got_ = 0; PULSES_(96, 0); ok("  its Start and Stop change nothing meanwhile", got_ == 16);
+        for (cut = 1; cut < 6; cut++) { int k, at = -1; RT_(0xFA, 2u); audio(5); PULSES_(48 + cut, 0); RT_(0xFC, 2u); audio(10); was_ = STEP_; RT_(0xFB, 2u); for (k = 0; k < 12 && at < 0; k++) { got_ = 0; PULSES_(1, 0); if (got_) at = k; } if (at != 6 - cut) { printf("     cut at %d: the next step on pulse %d\n", cut, at); break; } } ok("  Continue after a Stop inside a 16th: in step", cut == 6);
+        midi_enqueue(0x3u | 0xF2u << 8 | 37u << 16, 2u); audio(5); ok("  Song Position: 37 sixteenths in", cp_s16 == 37); RT_(0xFB, 2u); audio(5); was_ = STEP_; got_ = 0; PULSES_(96, 0); ok("  and Continue goes on from there", got_ == 16 && cp_s16 == 37 + 16);
+        RT_(0xFC, 2u); audio(2000);
+    }
     app_quiet(); ok("nothing written to flash without SAVE", writes == 0);
     audio(200); btn(8); cp_P.bpm = 151; btn(9); for (i = 0; i < 80; i++) app_frame(fm1_ms += 34); ok("SAVE tapped: written, in its own sector alone", writes > 1 && !outside && !memcmp(chip + 0xF9000, "CAR1", 4) && chip[0xF9FFF] == 255);
     cp_P.bpm = 60; app_boot_state(); ok("  power-on: it is back", cp_P.bpm == 151);
+    { int out_ = outside; bk_checks(); ok("  all of it in its own sector", outside == out_); }
     ok("the driver refuses the sectors beside it", st_erase(0xF8000u) && st_erase(0xFA000u) && !outside);
     printf(bad ? "FAILED\n" : "all passed\n"); return bad;
 }

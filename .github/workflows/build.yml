@@ -23,7 +23,7 @@ jobs:
       - run: |
           sudo apt-get update
           sudo apt-get install -y libharfbuzz-dev libfribidi-dev libraqm-dev clang
-          python -m pip install Pillow
+          python -m pip install Pillow opencv-python-headless
       - run: ./test.sh
       - uses: actions/cache@v4
         with:
@@ -58,6 +58,7 @@ jobs:
           sudo apt-get install -y clang lld
       - run: web/build.sh
       - run: node tests/web_test.mjs
+      - run: node tests/backup_test.mjs
       - uses: actions/upload-artifact@v4
         with:
           name: site

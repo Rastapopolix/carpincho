@@ -131,6 +131,11 @@ void eng_boot(void)
     look();
 }
 void eng_start(void) { s16 = wat = wround = 0; spill_ = 0; L.key = 0; }
+void eng_at(uint32_t n)                                        /* a wake goes on from where it would be; how often it has been round stays */
+{
+    s16 = n; spill_ = 0;
+    if (L.wake) { const uint32_t len = P.w[L.wake - 1].n ? P.w[L.wake - 1].n : 8u; wat = n % len; }
+}
 void eng_nudge(int dx, int dy)
 {
     if (L.wake && !L.rec) { ox_ += (float)dx; oy_ += (float)dy; ox_ = ox_ > 21.f ? 21.f : ox_ < -21.f ? -21.f : ox_; oy_ = oy_ > 21.f ? 21.f : oy_ < -21.f ? -21.f : oy_; }
