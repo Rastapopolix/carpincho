@@ -97,6 +97,60 @@ static void swing_test(void)
     /* what the picture is moved by: on through each step, never back but at a new one */
     fresh(); P.root = 0; crow_here = 0; for (i = 0; i < 3; i++) P.on[i] = 0; P.how = H_CHORD; P.rate = 4; P.bpm = 60; P.o[3] = (dest_t){O_MIDI, 1, 1, 127}; run_block(32); lg[0] = 0; eng_to(3, 7); P.swing = 20; run_cmd(C_PLAY); run_block(32); { int was = run_phase(), n = 0; for (i = 0, good = 1; i < 11025 * 8 / 32; i++) { run_block(32); k = run_phase(); if (k < was - 2) { n++; good &= was > 240 && k < 12; } was = k; } ok("  the step's place runs evenly from one note to the next", good && n >= 7 && n <= 8); } run_cmd(C_PLAY); run_block(32); P.swing = 0; P.mclk = 0;
 }
+
+/* SCENES: kept with SAVE + a white key, brought in by the key, on the bar */
+uint32_t ui_t_len(int i), ui_t_all(void); int ui_t_now(void), ui_t_page(void);
+static const int WK_[8] = {0, 2, 4, 6, 7, 9, 11, 12};
+static void keep_(int i) { ui_btn(B_SAVE, 1); ui_key(WK_[i], 1); ui_key(WK_[i], 0); ui_btn(B_SAVE, 0); for (i = 0; i < 4; i++) ui_draw(); }
+static void go_(int i) { ui_key(WK_[i], 1); ui_key(WK_[i], 0); run_block(32); ui_draw(); }
+static void turns(int n) { int g = 0; uint32_t e = 0; while (n && g++ < 2000000) { static int was; const int p = run_phase(); run_block(32); if (p > 200 && run_phase() < 60) { n--; } was = p; if (++e % 40 == 0) ui_draw(); } (void)0; }
+static int like(const pond_t *a, const pond_t *b)              /* the same scene: all but what one leaves alone */
+{
+    pond_t x = *a, y = *b; int i; for (i = 0; i < NYZ; i++) { if (!x.z[i].on) memset(&x.z[i], 0, sizeof x.z[i]); if (!y.z[i].on) memset(&y.z[i], 0, sizeof y.z[i]); }
+    for (i = 0; i < NWK; i++) { memset(x.w[i].xy + x.w[i].rec, 0, 2u * (WMAX - x.w[i].rec)); memset(y.w[i].xy + y.w[i].rec, 0, 2u * (WMAX - y.w[i].rec)); if (!x.w[i].rec && !y.w[i].rec) x.w[i] = y.w[i]; }
+    y.ver = x.ver; y.bpm = x.bpm; y.ink = x.ink; y.day = x.day; y.mclk = x.mclk; y.cclk = x.cclk; y.cin = x.cin; for (i = 0; i < 4; i++) { y.o[i].out = x.o[i].out; y.o[i].och = x.o[i].och; y.o[i].dev = x.o[i].dev; }
+    return !memcmp(&x, &y, sizeof x);
+}
+static void hand(wake_t *w, int n) { float x = 10, y = 10, vx = 0, vy = 0; int i; for (i = 0; i < n; i++) { if (rand() % 6 == 0) { vx = (float)(rand() % 200 - 100) * .012f; vy = (float)(rand() % 200 - 100) * .012f; } x += vx; y += vy; if (rand() % 24 == 0) x = (float)(rand() % DEG); x = x < 0 ? 0 : x > 21 ? 21 : x; y = y < 0 ? 0 : y > 21 ? 21 : y; w->xy[i][0] = (uint8_t)x; w->xy[i][1] = (uint8_t)y; } w->rec = w->n = (uint8_t)n; }
+static void scene_test(void)
+{
+    static pond_t a[8], was; static unsigned char good[4096]; int i, k, n, fine, x; char t[80];
+    if (playing) run_cmd(C_PLAY);
+    run_block(32); memset(fl_, 255, sizeof fl_); fresh(); run_block(32); L.rec = L.wake = 0; crow_here = 0; for (i = 0; i < 40; i++) ui_draw();
+    press(B_HOME); press(B_GLO); press(B_GLO); ok("GLO again: SCENES", ui_t_page() == 9 && led_btn[B_GLO]);
+    x = L.tx; go_(3); ok("an empty one does nothing, and the animal stays", !ui_t_now() && L.tx == x);
+    for (i = 0; i < 5; i++) { ui_pond(i); P.o[1].vel = (uint8_t)(40 + 4 * i); P.root = (uint8_t)i; if (i == 2) P.how = H_ROAM; a[i] = P; keep_(i); }
+    ok("SAVE + a white key: kept, five of them", ui_t_len(4) && !ui_t_len(5) && ui_t_now() == 5 && L.tx == x); printf("     the five ponds as scenes: %d %d %d %d %d bytes\n", (int)ui_t_len(0), (int)ui_t_len(1), (int)ui_t_len(2), (int)ui_t_len(3), (int)ui_t_len(4));
+    P.bpm = 151; P.ink = 6; P.o[2].out = O_MIDI; P.o[2].och = 4; for (i = 0, fine = 1; i < 5; i++) { go_(i); fine &= like(&a[i], &P) && ui_t_now() == i + 1; } ok("  stopped, each comes in at once, whole", fine);
+    ok("  the tempo, the colours and where they play are left alone", P.bpm == 151 && P.ink == 6 && P.o[2].out == O_MIDI && P.o[2].och == 4 && P.o[1].vel == 56);
+    /* on the bar */
+    P.o[2].out = O_FM1; P.o[2].och = 0; go_(0); P.w[0].rec = 0; run_cmd(C_PLAY); turns(5); go_(1); ok("while it plays: it waits", !like(&a[1], &P)); turns(9); ok("  till the bar", !like(&a[1], &P)); turns(4); ok("  then it is there", like(&a[1], &P) && ui_t_now() == 2);
+    ui_enc(K_1, 1); go_(2); turns(17); ok("WHEN at 2 bars: not after one", !like(&a[2], &P)); turns(17); ok("  after two", like(&a[2], &P)); ui_enc(K_1, -1);
+    /* a wake and the moves come with it */
+    run_cmd(C_PLAY); run_block(32); ui_draw(); ui_pond(0); run_cmd(C_WAKE | 1); mv[MV_TWIN] = 1; run_block(32); keep_(5); a[5] = P; run_cmd(C_WAKE | 1); mv[MV_TWIN] = 0; run_block(32); ui_draw(); go_(1); ok("a scene without a wake: it swims no more", !L.wake); go_(5); ok("  one with: it swims, and the twin is there", L.wake == 2 && mv[MV_TWIN]); mv[MV_TWIN] = 0; run_cmd(C_WAKE | 1); run_block(32); go_(4);
+    /* undo */
+    P.dive = 0; ui_btn(B_GLO, 1); press(B_FX); n = P.echo; ui_enc(K_1, 3); was = P; press(B_GLO); press(B_GLO); go_(1); ok("a pond you had changed goes", like(&a[1], &P) && was.echo != n); ui_btn(B_SAVE, 1); press(B_OCTD); ui_btn(B_SAVE, 0); ok("  SAVE + OCT- has it back, and which it was", !memcmp(&was, &P, sizeof was) && ui_t_now() == 5);
+    go_(1); go_(2); ui_btn(B_SAVE, 1); press(B_OCTD); ui_btn(B_SAVE, 0); ok("  one not changed takes no step of UNDO", !memcmp(&was, &P, sizeof was)); go_(2);
+    k = (int)ui_t_len(0); keep_(0); go_(0); ok("kept over another", like(&a[2], &P)); ui_btn(B_SAVE, 1); press(B_OCTD); ui_btn(B_SAVE, 0); ok("  SAVE + OCT-: the one before", (int)ui_t_len(0) == k); go_(0); ok("    as it was", like(&a[0], &P));
+    ui_enc(K_4, 1); ok("CLR asks", ui_t_len(0)); for (i = 0; i < 20; i++) ui_draw(); ui_enc(K_4, 1); ok("  and again: empty", !ui_t_len(0) && !ui_t_now()); ui_btn(B_SAVE, 1); press(B_OCTD); ui_btn(B_SAVE, 0); ok("  SAVE + OCT-: back", (int)ui_t_len(0) == k); go_(0); go_(3); for (i = 1, fine = 1; i < 6; i++) { go_(i); fine &= like(&a[i], &P); } ok("  the others never touched", fine);
+    /* recording */
+    run_cmd(C_PLAY); run_block(32); go_(2); press(B_REC); turns(20); ok("while you record none comes in", L.rec && !like(&a[2], &P)); press(B_REC); turns(17); ok("  on the bar after it", !L.rec && like(&a[2], &P)); run_cmd(C_PLAY); run_block(32);
+    /* over a power-on; an older Carpincho's part of the sector is as it was */
+    P.bpm = 99; go_(3); tapped(); for (i = 0; i < 60; i++) ui_draw(); memcpy(good, fl_, sizeof good); memset(&P, 0, sizeof P); eng_boot(); ui_boot(); for (i = 0; i < 130; i++) ui_draw(); ok("power-on: the pond as it was", like(&a[3], &P) && P.bpm == 99 && !ui_t_now()); press(B_GLO); press(B_GLO); for (i = 1, fine = 1; i < 6; i++) { go_(i); fine &= like(&a[i], &P); } ok("  and the scenes", fine);
+    { uint32_t c = ~0u; for (i = 0; i < 1024; i++) { c ^= i >= 4 && i < 8 ? 0u : good[i]; for (k = 0; k < 8; k++) c = c >> 1 ^ (c & 1u ? 0xEDB88320u : 0u); } c = ~c; ok("  the first 1024 bytes stand alone, for an older one", !memcmp(good, "CAR1", 4) && !memcmp(good + 4, &c, 4)); ok("  the last 256 stay erased", good[3840] == 255 && good[4095] == 255); }
+    for (i = 1024, n = 0; i < 3840; i++) { memcpy(fl_, good, sizeof good); fl_[i] ^= (unsigned char)(1 << (i & 7)); memset(&P, 0, sizeof P); ui_boot(); n += ui_t_len(1) != 0 || P.bpm != 99; } ok("  any damaged byte of the scenes: none read, the pond is", !n);
+    memcpy(fl_, good, sizeof good); memset(fl_ + 1024, 255, 2816); ui_boot(); ok("  a save from before the scenes: the pond, no scenes", P.bpm == 99 && !ui_t_len(1));
+    /* how many fit */
+    srand(7); fl_n = 0; fresh(); for (i = 0; i < 130; i++) ui_draw(); press(B_GLO); if (ui_t_page() != 9) press(B_GLO);
+    for (n = 0, x = 0; n < 8; n++) { for (i = 0; i < NWK; i++) hand(&P.w[i], WMAX); for (i = 0; i < NYZ; i++) { P.z[i].on = 1; P.z[i].x = (uint8_t)(rand() % DEG); P.z[i].y = (uint8_t)(rand() % DEG); P.z[i].note = (uint8_t)(rand() % 28); P.z[i].by = 5; P.z[i].vel = 80; } a[n] = P; keep_(n); if (!ui_t_len(n)) break; x += (int)ui_t_len(n); }
+    sprintf(t, "eight scenes of three full 8-bar swims by hand, six yuzu: %d bytes, all fit", x); ok(t, n == 8); for (i = 0, fine = 1; i < n; i++) { go_(i); fine &= like(&a[i], &P); } ok("  each back, step for step", fine);
+    for (i = 0; i < SC_N; i++) { go_(i); ui_enc(K_4, 1); for (k = 0; k < 20; k++) ui_draw(); ui_enc(K_4, 1); for (k = 0; k < 70; k++) ui_draw(); }
+    for (n = 0; n < 8; n++) { for (i = 0; i < NWK; i++) { P.w[i].rec = P.w[i].n = WMAX; for (k = 0; k < WMAX; k++) { P.w[i].xy[k][0] = (uint8_t)(rand() % DEG); P.w[i].xy[k][1] = (uint8_t)(rand() % DEG); } } a[n] = P; keep_(n); if (!ui_t_len(n)) break; } printf("     of the worst there can be, all noise: %d fit, %d bytes each\n", n, (int)ui_t_len(0)); for (i = 0, fine = n >= 5; i < n; i++) { go_(i); fine &= like(&a[i], &P); } ok("  a full sector says so, and the others are whole", fine && n < 8);
+    /* anything at all */
+    { int bad_ = 0; fuzz = 1; for (i = 0; i < 40000; i++) { k = rand() % 60; if (k < 7) ui_enc(k, rand() % 5 - 2); else if (k < 21) { ui_btn(k - 7, 1); if (rand() % 3) ui_btn(k - 7, 0); } else if (k < 35) { ui_btn(k - 21, 0); } else if (k < 50) { const int q = rand() % 27; ui_key(q, 1); ui_key(q, 0); } else if (k == 50 && !playing) run_cmd(C_PLAY); else if (k == 51) { fl_[0] = fl_[0]; ui_draw(); } if (rand() % 3 == 0) ui_draw(); for (n = rand() % 200; n > 0; n--) run_block(32);
+        if (ui_t_page() != 9 && rand() % 9 == 0) { ui_btn(B_SAVE, 0); press(B_GLO); } bad_ += P.scale >= NSCALES || P.bpm < 40 || P.bpm > 220 || L.wake > NWK || ui_t_all() > SC_LEN; for (n = 0; n < NWK; n++) bad_ += P.w[n].rec > WMAX; } fuzz = 0; for (i = 0; i < B_COUNT; i++) ui_btn(i, 0); for (i = 0; i < 27; i++) ui_key(i, 0); if (L.rec) press(B_REC); run_block(32); if (playing) run_cmd(C_PLAY); run_block(32); ok("40000 random touches with scenes: all in range", !bad_); }
+    memset(fl_, 255, sizeof fl_); fresh(); host_wants = 0; lg[0] = 0;
+}
 int main(void)
 {
     int i, k, n; char nm[8]; static float a[512], b[512];
@@ -231,7 +285,7 @@ int main(void)
       }
       ok("400000 random moves: the sound stays whole", !nan && pk > .05f); ok("  and the picture", !off); printf("     peak %.2f, pond_t %zu B\n", pk, sizeof(pond_t)); }
     sound_test();
-    kept_test();
+    kept_test(); scene_test();
     /* another host's rate (Andamento: 48 kHz): a step's length in ms the same */
     swing_test();
     run_boot(48000); P.bpm = 60; run_block(32); ok("48 kHz: a 16th at 60 BPM is still 250 ms", out_step_ms() == 250u);

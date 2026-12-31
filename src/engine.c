@@ -131,6 +131,14 @@ void eng_boot(void)
     look();
 }
 void eng_start(void) { s16 = wat = wround = 0; spill_ = 0; L.key = 0; }
+void eng_scene(uint32_t moves, int wake)
+{
+    int i;
+    s16 = wat = wround = 0; spill_ = 0; L.key = 0; was_hold = 0; ox_ = oy_ = 0;
+    L.wake = (uint8_t)(wake >= 1 && wake <= NWK && P.w[wake - 1].rec ? wake : 0);
+    for (i = 0; i < MV_COUNT; i++) mv[i] = moves >> i & 1u;
+    for (i = 0; i < NYZ; i++) { inside[i] = 0; L.zx[i] = -1; }
+}
 void eng_at(uint32_t n)                                        /* a wake goes on from where it would be; how often it has been round stays */
 {
     s16 = n; spill_ = 0;

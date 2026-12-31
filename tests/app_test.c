@@ -69,7 +69,7 @@ int main(void)
     btn(3); enc(2, 2); ok("SEL, KNOB 1: ROOT", cp_P.root == 4); hold(9); btn(0); let(9); ok("SAVE held, OCT-: undone", cp_P.root == 2);
     btn(8); enc(0, 2); ok("SELECT: past LINE to WAKE, SEQ lit", cp_led_btn[9] == 2 && cp_led_btn[6] == 1); i = cp_P.home; hold(9); enc(0, 1); let(9); ok("SAVE held, SELECT: another pond, still WAKE", cp_P.home == (i + 1) % 5 && cp_led_btn[9] == 2); hold(9); enc(0, -1); let(9);
     { static char w[9][20]; int p, id, n = 0, wrong = 0, back = cp_page_at();   /* help: every card fits its nine lines */
-      for (p = 0; p < 11; p++) for (cp_page_to(p % 10), cp_menu_ = p == 10, id = 0; id < 37; id++) { if (p == 10 && id == 8) continue; if ((id > 7 && id < 10) || (id > 23 && id < 30)) continue; cp_card_t c = cp_card(id); n++; if (cp_h_wrap(c.says, w) < 1 || !*c.name || strlen(c.name) > 15) { wrong++; printf("     too long: %s on page %d\n", c.name, p + 1); } }
+      for (p = 0; p < 12; p++) for (cp_page_to(p % 11), cp_menu_ = p == 11, id = 0; id < 37; id++) { if (p == 11 && id == 8) continue; if ((id > 7 && id < 10) || (id > 23 && id < 30)) continue; cp_card_t c = cp_card(id); n++; if (cp_h_wrap(c.says, w) < 1 || !*c.name || strlen(c.name) > 15) { wrong++; printf("     too long: %s on page %d\n", c.name, p + 1); } }
       cp_menu_ = 0; cp_page_to(back); printf("     %d help cards\n", n); ok("every help card fits", !wrong);
       { int bad = 0; for (id = 0; id < cp_SU_COUNT; id++) { cp_card_t c; cp_menu_ = id < cp_SU_HOST ? 1 : 2; cp_row_ = (uint8_t)id; c = cp_card(0); if (cp_h_wrap(c.says, w) < 1 || !*c.name || strlen(c.name) > 15 || strcmp(c.name, cp_card(1 + cp_K_2).name)) { bad++; printf("     too long: %s\n", c.name); } } cp_menu_ = 0; ok("every setting has its card", !bad); }
       hold(1); for (n = 0; n < 14; n++) app_frame(fm1_ms += 34); ok("OCT+ held: help, OCT+'s step not taken", cp_h_show() && !cp_help_ && cp_keys_at == 3); enc(2, 1); ok("  KNOB 1: its card", cp_help_ == 4); let(1); ok("  let go: back", !cp_h_show() && cp_keys_at == 3); btn(1); ok("  tapped: a step", cp_keys_at == 4); btn(0); }
@@ -128,7 +128,14 @@ int main(void)
     hist_check();
     audio(200); btn(8); cp_P.bpm = 151; btn(9); for (i = 0; i < 80; i++) app_frame(fm1_ms += 34); ok("SAVE tapped: written, in its own sector alone", writes > 1 && !outside && !memcmp(chip + 0xF9000, "CAR1", 4) && chip[0xF9FFF] == 255);
     cp_P.bpm = 60; app_boot_state(); ok("  power-on: it is back", cp_P.bpm == 151);
-    { int out_ = outside; bk_checks(); ok("  all of it in its own sector", outside == out_); }
+    {   /* scenes, through the panel, the sound's own blocks and the chip */
+        static cp_pond_t a, b; int n_, w0 = (int)writes; btn(7); btn(7); if (cp_page != cp_PG_SCENE) btn(7); cp_ui_pond(1); a = cp_P; hold(9); key(0, 1); key(0, 0); let(9); for (i = 0; i < 80; i++) app_frame(fm1_ms += 34); cp_ui_pond(2); b = cp_P; hold(9); key(2, 1); key(2, 0); let(9); for (i = 0; i < 80; i++) app_frame(fm1_ms += 34);
+        ok("SCENES: two kept, written, in their own sector", (int)writes > w0 && !outside && !memcmp(chip + 0xF9400, "CSC1", 4) && chip[0xF9F00] == 255); app_boot_state(); btn(7); btn(7); if (cp_page != cp_PG_SCENE) btn(7); cp_P.bpm = 151;
+        key(0, 1); key(0, 0); audio(20); app_frame(fm1_ms += 34); ok("  power-on: the first is there", cp_P.home == 1 && cp_P.stack == a.stack && cp_P.root == a.root && cp_P.bpm == 151 && !memcmp(cp_P.w[1].xy, a.w[1].xy, 96)); btn(12); audio(300); key(2, 1); key(2, 0); audio(300); app_frame(fm1_ms += 34); ok("  while it plays: it waits", cp_P.home == 1);
+        for (n_ = 0; n_ < 60 && cp_P.home == 1; n_++) { audio(40); app_frame(fm1_ms); } ok("  then it is there, on the bar", cp_P.home == 2 && cp_P.how == b.how && cp_playing); btn(12); audio(1000); cp_P.bpm = 151; btn(9); for (i = 0; i < 80; i++) app_frame(fm1_ms += 34); }
+    { int out_ = outside; unsigned n_; static unsigned char all[4096]; bk_checks(); ok("  all of it in its own sector", outside == out_); app_boot_state(); ok("  the scenes with it", cp_sc_len(0) && cp_sc_len(1) && !cp_sc_len(2));
+      memcpy(all, chip + 0xF9000, 4096); bk_file[72 * 25 + 30] ^= 1u; n_ = (unsigned)bk_answer(1); ok("  one damaged among the scenes: refused", n_ == 1u); bk_file[72 * 25 + 30] ^= 1u;
+      memmove(bk_file + 72 * 19, bk_file + bk_file_n - 6, 6); bk_file_n = 72 * 19 + 6; memset(bk_file + 72 * 18 + 7 + 18, 0, 46); n_ = (unsigned)bk_answer(1); ok("  a file from before the scenes: the pond, and no scenes", !n_ && cp_P.bpm == 151 && !cp_sc_len(0) && !memcmp(all, chip + 0xF9000, 1024)); }
     ok("the driver refuses the sectors beside it", st_erase(0xF8000u) && st_erase(0xFA000u) && !outside);
     printf(bad ? "FAILED\n" : "all passed\n"); return bad;
 }

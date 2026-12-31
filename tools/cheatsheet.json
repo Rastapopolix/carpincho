@@ -117,6 +117,24 @@
     ]
    },
    {
+    "title": "SCENES",
+    "text": "GLO, GLO. Eight ponds to play a set with. Tempo, outputs and where you are stay as they are.",
+    "rows": [
+     [
+      "SAVE + white key 1-8",
+      "Keeps this pond there"
+     ],
+     [
+      "White key 1-8",
+      "Brings it in, on the bar. Stopped, at once"
+     ],
+     [
+      "SAVE + OCT-",
+      "Undo, a scene kept or cleared too"
+     ]
+    ]
+   },
+   {
     "title": "BUTTONS",
     "rows": [
      [
@@ -192,7 +210,8 @@
   [
    "GLO",
    [
-    "CLOCK"
+    "CLOCK",
+    "SCENES"
    ]
   ]
  ],

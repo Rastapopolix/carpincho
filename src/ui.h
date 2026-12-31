@@ -8,6 +8,12 @@
 enum { UV_PANEL, UV_BARE, UV_WIDE, UV_INSTALL, UV_BOOT, UV_MARK, UV_LOGO, UV_HUB };   /* the site's pictures of the same pond */
 extern uint8_t fb[], led_key[27], led_btn[], host_on, host_wants, host_cpu, ui_view, ui_fail;
 extern float ui_prog;
+/* the sector, for the host: keep.c's image, then the scenes (scene.c). kp_write writes both, sc_im as it stands; sc_read reads the scenes */
+#define SC_AT 1024u
+#define SC_LEN 2816u
+extern uint8_t sc_im[];
+int sc_read(uint8_t *b, uint32_t n);
+int sc_sound(const uint8_t *b);                                /* a backup's scenes: whole, or none there */
 void ui_boot(void);
 void ui_stir(uint32_t t);                                      /* a clock too fast to repeat, before the panel is read: each power-on its own coast */
 void ui_pond(int n);

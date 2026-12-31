@@ -12,6 +12,7 @@ void out_boot(void);
 void out_note(int v, int midi, int vel);                       /* eng_step's note_fn */
 void out_tick(uint32_t ms8);                                   /* each audio block: ms8 = its length, 1/256 ms */
 void out_off_all(void);
+void out_let_all(void);                                        /* another scene: what is held elsewhere lets go, what rings here rings on */
 void out_clock_step(void);                                     /* a step begins: crow's CLK output */
 void out_midi_rt(uint32_t b);                                  /* F8, FA, FC (MCLK on) */
 uint32_t out_step_ms(void);
@@ -35,4 +36,10 @@ void run_crow_edge(void), run_crow_reset(void), run_crow_key(int cents);   /* cr
 void run_heard(uint32_t st, uint32_t a, uint32_t b);           /* a MIDI message in, but a clock's */
 int run_phase(void);                                           /* 0..255 through this step */
 extern float run_step_frames;
+/* SCENES. The main loop (scene.c) puts a pond in sc_buf and says SC_READY; the audio, on the bar, changes it with P and says SC_TAKEN, so sc_buf then holds the one that went.
+ * ui_hands is over 0 while the main loop reads or changes what must not meet that halfway: the audio, which breaks into it, then puts the step off to its next block, 3 ms at
+ * most, and the beat after it is in time. (Not for an audio that runs beside the main loop, on another core.) After Insular's CHAIN */
+enum { SC_N = 8, SC_IDLE = 0, SC_READY, SC_TAKEN };
+extern pond_t sc_buf;
+extern volatile uint8_t sc_st, sc_mv, sc_wk, sc_when, ui_hands;   /* the moves, a bit each, and the wake (0 none) it comes with; 1, 2, 4 or 8 bars, as 0 .. 3 */
 #endif

@@ -51,8 +51,8 @@ fm.canvas.id = "cv"; fm.canvas.className = "pix"; fm.canvas.tabIndex = 0; fm.can
 WebAssembly.instantiate(await load(), {}).then(({ exports }) => {
   x = exports;
   const cv = $("cv"), paint = painter(x, cv);
-  x.stir(crypto.getRandomValues(new Uint32Array(1))[0]); const KEPT = "carpincho-kept-1", store = () => new Uint8Array(x.memory.buffer, x.store(), 1024);   /* what SAVE keeps: in this browser */
-  try { const k = localStorage.getItem(KEPT); if (k) store().set(Uint8Array.from(atob(k), (c) => c.charCodeAt(0)).subarray(0, 1024)); } catch (_) {}
+  x.stir(crypto.getRandomValues(new Uint32Array(1))[0]); const KEPT = "carpincho-kept-1", store = () => new Uint8Array(x.memory.buffer, x.store(), 3840);   /* what SAVE keeps: in this browser */
+  try { const k = localStorage.getItem(KEPT); if (k) store().set(Uint8Array.from(atob(k), (c) => c.charCodeAt(0)).subarray(0, 3840)); } catch (_) {}
   x.boot(44100); let kept = x.saved();
   setInterval(() => { if (x.saved() === kept) return; kept = x.saved(); try { localStorage.setItem(KEPT, btoa(String.fromCharCode(...store()))); } catch (_) {} }, 500);
   look(x); addEventListener("themechange", () => look(x));

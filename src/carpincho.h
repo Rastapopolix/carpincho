@@ -56,6 +56,7 @@ void eng_step(note_fn out);                                    /* a 16th begins 
 void eng_run(float dt, int playing, note_fn out);              /* each block: it swims */
 void eng_at(uint32_t n);                                       /* as if n steps had gone by since PLAY */
 void eng_start(void);                                          /* PLAY: the wake and the key from their start */
+void eng_scene(uint32_t moves, int wake);                       /* another pond is in P: from its first step, where you are */
 void eng_nudge(int dx, int dy), eng_to(int x, int y);          /* -1: that way stays */
 void eng_wake(int slot), eng_rec(int slot);
 int note_midi(int degree);
