@@ -24,7 +24,7 @@ int main(int argc, char **argv)
     { int i; for (i = 0; i < 8; i++) ui_draw(); shot("boot-1"); for (i = 0; i < 32; i++) ui_draw(); shot("boot-2"); for (i = 0; i < 15; i++) ui_draw(); shot("boot-3"); for (i = 0; i < 38; i++) ui_draw(); shot("screen-boot"); }
     press(B_HOME); press(B_PLAY); at(9, 12); go(2300); at(12, 9); go(700); shot("screen-pond");
     ui_enc(K_2, -1); go(300); shot("screen-dials"); ui_enc(K_2, 1); ui_btn(B_OCTU, 1); go(600); shot("screen-help"); ui_enc(K_4, 1); shot("help-knob"); ui_btn(B_OCTU, 0); go(2400);
-    press(B_SEL); go(1500); shot("screen-harmony");
+    press(B_SEL); go(1500); shot("screen-harmony"); { const int s_ = P.scale; press(B_SEL); P.scale = 3; go(300); shot("screen-scale"); P.scale = (uint8_t)s_; press(B_SEL); }
     press(B_SEQ); ui_key(20, 1); go(3300); shot("screen-wake"); ui_key(20, 1); go(300);
     press(B_ARP); go(600); shot("screen-yuzu"); press(B_ARP); go(400); shot("yuzu-2");
     P.o[0].out = P.o[1].out = O_JF; P.o[2].out = O_WS; P.o[3].out = O_CROW; press(B_ENV); press(B_ENV); press(B_ENV); press(B_ENV); go(900); shot("screen-out");

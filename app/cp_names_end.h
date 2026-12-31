@@ -157,6 +157,7 @@
 #undef NYZ
 #undef OHI
 #undef OLO
+#undef ON_KEYS
 #undef ORDER
 #undef OR_BIRDS
 #undef OR_COUNT
@@ -179,6 +180,7 @@
 #undef PG_HARM
 #undef PG_OUT
 #undef PG_POND
+#undef PG_SCL
 #undef PG_VOICE
 #undef PG_WAKE
 #undef PG_WATER
@@ -197,6 +199,12 @@
 #undef SD_PLUCK
 #undef SD_REED
 #undef SEED
+#undef SL_ALL
+#undef SL_AT
+#undef SL_FULL
+#undef SL_GROUP
+#undef SL_GROUPS
+#undef SL_NAME
 #undef SPR
 #undef SRr
 #undef STACK
@@ -656,6 +664,9 @@
 #undef shift_c
 #undef show_t
 #undef sine
+#undef sl_group
+#undef sl_next
+#undef sl_view
 #undef sn
 #undef spill_
 #undef spr

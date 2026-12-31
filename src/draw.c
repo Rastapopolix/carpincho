@@ -114,7 +114,7 @@ static void row_draw(void)
 static void arrow(int x, int right) { int i; for (i = 0; i < 3; i++) fill(x + (right ? i : 2 - i), 113 + i, 1, 5 - 2 * i, 1); }
 static void foot(int set, int on)
 {
-    static const char *const T[3][4] = {{"POND", "LINE", "WAKE", "YUZU"}, {"HARM", "VOICE", "WATER", 0}, {"OUT", "CLOCK", 0, 0}};
+    static const char *const T[3][4] = {{"POND", "LINE", "WAKE", "YUZU"}, {"HARM", "SCALE", "VOICE", 0}, {"WATER", "OUT", "CLOCK", 0}};
     int i, x = set ? 7 : 2;
     fill(0, 109, 120, 11, 0); fill(0, 109, 120, 1, 1);
     if (set) arrow(1, 0);
