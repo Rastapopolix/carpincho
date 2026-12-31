@@ -13,7 +13,8 @@ static const uint8_t INK_AS[NINK] = {INK_BLUE, INK_YELLOW, INK_WHITE, INK_GREEN,
 static float save_t;
 static uint8_t save_on, save_used;                             /* SAVE held; something done with it */
 #include "draw.c"
-enum { PG_POND, PG_WAKE, PG_YUZU, PG_HARM, PG_VOICE, PG_WATER, PG_OUT, PG_CLOCK, PG_ABOUT };
+enum { PG_POND, PG_WAKE, PG_YUZU, PG_HARM, PG_SCL, PG_VOICE, PG_WATER, PG_OUT, PG_CLOCK, PG_ABOUT };
+#define ON_KEYS ((page == PG_HARM || page == PG_SCL) && P.scale == SC_USER)      /* the keys are USER's notes */
 uint8_t led_key[27], led_btn[B_COUNT];                         /* 0 off, 1 dim, 2 lit */
 uint8_t host_on, host_wants, host_cpu;                         /* the host's: USB HOST running, asked for; the audio's load, % */
 uint8_t ui_view;                                               /* the site's: UV_ in ui.h; the FM-1's is UV_PANEL */
@@ -180,7 +181,7 @@ void ui_boot(void)
 }
 
 /* ---- the panel ---- */
-static int page_at(void) { return page == PG_POND ? ln : page + 1; }       /* the nine pages SELECT turns: POND, its LINE, WAKE .. CLOCK */
+static int page_at(void) { return page == PG_POND ? ln : page + 1; }       /* the ten pages SELECT turns: POND, its LINE, WAKE .. CLOCK */
 static void page_to(int i) { ln = i == 1; page = i < 2 ? PG_POND : i - 1; }
 static const char *ink_name(void) { const int i = P.day ? INK_AS[P.ink % NINK] : P.ink % NINK; return P.day && i == INK_WHITE ? "BLACK" : INKN[i]; }
 static void ink_step(int d)                                    /* the next; by day, of those that differ there */
@@ -216,7 +217,7 @@ void ui_key(int k, int down)
     if (down) { (void)rested(); woke(); }
     if (down && octu_) { help_ = (uint8_t)key_card(k); hk_ |= 1u << k; return; }
     if (!down && hk_ >> k & 1u) { hk_ &= ~(1u << k); return; }
-    if (page == PG_HARM && P.scale == SC_USER) {               /* your own scale: a key puts its note in, or takes it out */
+    if (ON_KEYS) {                                             /* your own scale: a key puts its note in, or takes it out */
         const int b = (k + 5 + 12 - P.root) % 12;
         if (!down) return;
         if (!b) { say("THE ROOT STAYS"); return; }
@@ -279,7 +280,7 @@ void ui_btn(int b, int down)
     case B_SEQ: if (page == PG_WAKE) ws = (ws + 1) % NWK; page = PG_WAKE; break;
     case B_ARP: if (page == PG_YUZU) { int i; for (i = 0; i < NYZ; i++) { zs = (zs + 1) % NYZ; if (P.z[zs].on) break; } } page = PG_YUZU; break;
     case B_LFO: drop_yuzu(); break;
-    case B_SEL: page = PG_HARM; break;
+    case B_SEL: page = page == PG_HARM ? PG_SCL : PG_HARM; break;
     case B_EDIT: if (page == PG_VOICE) vs = (vs + 1) % 3; page = PG_VOICE; break;      /* the birds', yours, and what kind each is */
     case B_FX: page = PG_WATER; break;
     case B_ENV: if (page == PG_OUT) os = (os + 1) & 3; page = PG_OUT; break;
@@ -294,11 +295,12 @@ void ui_btn(int b, int down)
     }
 }
 static uint8_t add(uint8_t v, int d, int lo, int hi) { return (uint8_t)lim(v + d * (hi - lo > 24 ? ui_spin : 1), lo, hi); }   /* (a fast turn goes further where there is far to go) */
-/* the scales' names: a box's, and in full for the header; and the order the knob has them in, Tessera's */
+/* the scales' names: a box's, and in full for the header; and the order the knob has them in */
 static const char *const SCN[NSCALES] = {"MIN", "DOR", "MAJ", "MIN5", "HIRA", "PHRY", "LYD", "WHOL", "CHR", "MIX", "MAJ5", "HARM", "LOC", "MEL", "BLUE", "H-W", "W-H", "IN", "YO", "IWAT", "KUMO", "RYUK", "MINY", "USER"};
 static const char *const SCALEN[NSCALES] = {"NATURAL MINOR", "DORIAN", "MAJOR", "MINOR PENTA.", "HIRAJOSHI", "PHRYGIAN", "LYDIAN", "WHOLE TONE", "CHROMATIC", "MIXOLYDIAN", "MAJOR PENTA.", "HARMONIC MINOR",
     "LOCRIAN", "MELODIC MINOR", "BLUES", "HALF-WHOLE DIM.", "WHOLE-HALF DIM.", "MIYAKO-BUSHI", "YO", "IWATO", "KUMOI", "RYUKYU", "MIN'YO", "YOUR OWN: KEYS"};
-static const uint8_t ORDER[NSCALES] = {8, 2, 0, 1, 9, 10, 3, 11, 5, 6, 12, 13, 14, 7, 15, 16, 17, 18, 4, 19, 20, 21, 22, SC_USER};
+static const uint8_t ORDER[NSCALES] = {2, 0, 1, 9, 5, 6, 12, 11, 13, 10, 3, 14, 7, 15, 16, 8, 17, 18, 4, 19, 20, 21, 22, SC_USER};      /* scl.h's, by groups */
+#include "scl.h"                                              /* the SCALE page */
 static int scale_at(void) { int i = 0; while (i < NSCALES - 1 && ORDER[i] != P.scale % NSCALES) i++; return i; }
 static void say_to(const dest_t *o) { static char b[16]; if (!host_on) return; hw_put(hw_put(b, "TO ", 2), "", 0); b[2] = ' '; hw_put(b + 3, o->dev ? host_to(o->dev) : "ALL DEVICES", 12); say(b); }
 static void out_turn(dest_t *o, int s)                         /* one step: MIDI is all of the devices, then each one there by its name */
@@ -353,6 +355,11 @@ static void knob(int k, int d)
     if (page == PG_YUZU && !z->on) { say("LFO DROPS ONE"); return; }
     if (page == PG_WAKE && L.rec) return;
     if (page == PG_CLOCK && k > 1) return;
+    if (page == PG_SCL) {
+        if (k > 1) return;
+        change(0x100u + PG_HARM * 64u + 1u);                   /* (HARM's KNOB 2: the same setting) */
+        P.scale = ORDER[k ? turn(scale_at(), d, NSCALES) : sl_next(scale_at(), d)]; return;
+    }
     change(0x100u + (uint32_t)page * 64u + (uint32_t)(page == PG_WAKE ? ws : page == PG_YUZU ? zs : page == PG_OUT ? os : page == PG_VOICE ? vs : page == PG_POND ? ln : 0) * 4u + (uint32_t)k);
     if (page == PG_POND && ln) {                               /* HOME again: LINE */
         if (k == 0) P.order = (uint8_t)turn(P.order, d, OR_COUNT); else if (k == 1) P.octs = add(P.octs, d, 1, 2); else return;
@@ -470,12 +477,12 @@ static const char *len_name(int n)                             /* 16ths: "2BAR",
     if (n % 16) { nb[1] = '.'; nb[2] = '5'; nb[3] = 0; } else { nb[1] = 'B'; nb[2] = 'A'; nb[3] = 'R'; nb[4] = 0; }
     return nb;
 }
-static void head(const char *t, const char *right)             /* the name, and which of the nine pages */
+static void head(const char *t, const char *right)             /* the name, and which of the ten pages */
 {
     int k;
     fill(0, 0, 120, 9, 0);
     if (msg_t > 0) inv(msg, 1, 1, 1);
-    else { text(t, 1, 1, 1); k = 6 + tw(t); text(num(page_at() + 1), k, 1, 2); k += 6; text("/9", k, 1, 2); }
+    else { text(t, 1, 1, 1); { const char *n = num(page_at() + 1); k = 6 + tw(t); text(n, k, 1, 2); k += tw(n) + 1; } text("/10", k, 1, 2); }
     if (!right) {
         right = num(P.bpm);
         if (playing) for (k = 0; k < 4; k++) fill(95 + k, 1 + k, 1, 7 - 2 * k, 1); else { fill(95, 2, 2, 5, 2); fill(98, 2, 2, 5, 2); }
@@ -568,10 +575,11 @@ static void panel(void)
         if (P.z[zs].on) frame(rd(sx(L.zx[zs] < 0 ? P.z[zs].x : L.zx[zs])) - 6, rd(sy(P.z[zs].y)) - 7, 13, 13, (int)(tt * 3.f) & 1 ? 1 : 2);
         head(yz, 0); foot(0, 3); break;
     case PG_HARM: dials(); harm_pic(); head(nm, 0); foot(1, 0); break;
-    case PG_VOICE: pond_view(49, 109, 1); dials(); head(vs == 2 ? "SOUND" : vs ? "YOU" : "THE BIRDS", 0); foot(1, 1); break;
-    case PG_WATER: pond_view(49, 109, 1); dials(); head(nm, 0); foot(1, 2); break;
-    case PG_OUT: dials(); out_pic(); head(ONM[os], 0); foot(2, 0); break;
-    case PG_CLOCK: pond_view(49, 109, 1); dials(); head("CLOCK", 0); foot(2, 1); break;
+    case PG_SCL: sl_view(scale_at(), scale_(), (P.root + L.key) % 12); head("SCALE", 0); foot(1, 1); break;
+    case PG_VOICE: pond_view(49, 109, 1); dials(); head(vs == 2 ? "SOUND" : vs ? "YOU" : "THE BIRDS", 0); foot(1, 2); break;
+    case PG_WATER: pond_view(49, 109, 1); dials(); head(nm, 0); foot(2, 0); break;
+    case PG_OUT: dials(); out_pic(); head(ONM[os], 0); foot(2, 1); break;
+    case PG_CLOCK: pond_view(49, 109, 1); dials(); head("CLOCK", 0); foot(2, 2); break;
     default:
         if (about_n == 3) usb_view(); else if (about_n == 1) qr_view(); else if (about_n) mark(); else words();
     }
@@ -581,10 +589,10 @@ static void lights(void)
     int i, c = rd(X_), o = shift_c();
     for (i = 0; i < 16; i++) { int v, k = o + i; led_key[WK[i]] = 0; for (v = 0; v < 3; v++) if (P.on[v] && reed_of(v) == k) led_key[WK[i]] = 1; if (k == c) led_key[WK[i]] = 2; }
     for (i = 0; i < 4; i++) { led_key[BK[i]] = mv[i] ? 2 : 1; led_key[BK[4 + i]] = P.on[i] ? 2 : 0; }
-    if (page == PG_HARM && P.scale == SC_USER) { for (i = 0; i < 27; i++) { const int b = (i + 5 + 12 - P.root) % 12; led_key[i] = !b ? 2 : user_bits() >> b & 1u; } } else
+    if (ON_KEYS) { for (i = 0; i < 27; i++) { const int b = (i + 5 + 12 - P.root) % 12; led_key[i] = !b ? 2 : user_bits() >> b & 1u; } } else
     for (i = 0; i < NWK; i++) led_key[BK[8 + i]] = L.wake == i + 1 ? 2 : L.rec == i + 1 ? ((int)(tt * 4.f) & 1 ? 2 : 0) : P.w[i].rec ? 1 : 0;
     for (i = 0; i < B_COUNT; i++) led_btn[i] = 1;
-    { static const uint8_t PB[8] = {B_HOME, B_SEQ, B_ARP, B_SEL, B_EDIT, B_FX, B_ENV, B_GLO}; if (menu_) led_btn[B_HOME] = 2; else if (page < PG_ABOUT) led_btn[PB[page]] = 2; }
+    { static const uint8_t PB[9] = {B_HOME, B_SEQ, B_ARP, B_SEL, B_SEL, B_EDIT, B_FX, B_ENV, B_GLO}; if (menu_) led_btn[B_HOME] = 2; else if (page < PG_ABOUT) led_btn[PB[page]] = 2; }
     if (playing) led_btn[B_PLAY] = 2;
     if (L.rec) led_btn[B_REC] = 2;
 }
@@ -665,7 +673,7 @@ uint8_t row_at(void) { return row_; }                          /* (the tests') *
 void ui_point(float x, float y)                                /* the browser: point at the pond, in the picture's dots */
 {
     float c = (x * 120.f / (float)W - 6.f) / 5.1f, r = ((float)bot_ - y) * (DEG - 1) / (float)(bot_ - top_);
-    if (page != PG_HARM && page != PG_OUT && page != PG_ABOUT && !menu_) { woke(); run_cmd(C_TO | (uint32_t)lim(rd(c), 0, DEG - 1) << 6 | (uint32_t)lim(rd(r), 0, DEG - 1)); }
+    if (page != PG_HARM && page != PG_SCL && page != PG_OUT && page != PG_ABOUT && !menu_) { woke(); run_cmd(C_TO | (uint32_t)lim(rd(c), 0, DEG - 1) << 6 | (uint32_t)lim(rd(r), 0, DEG - 1)); }
 }
 #endif
 void ui_draw(void)

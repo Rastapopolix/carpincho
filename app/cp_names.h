@@ -153,6 +153,7 @@
 #define PG_HARM cp_PG_HARM
 #define PG_OUT cp_PG_OUT
 #define PG_POND cp_PG_POND
+#define PG_SCL cp_PG_SCL
 #define PG_VOICE cp_PG_VOICE
 #define PG_WAKE cp_PG_WAKE
 #define PG_WATER cp_PG_WATER
@@ -168,6 +169,12 @@
 #define SD_PLUCK cp_SD_PLUCK
 #define SD_REED cp_SD_REED
 #define SEED cp_SEED
+#define SL_ALL cp_SL_ALL
+#define SL_AT cp_SL_AT
+#define SL_FULL cp_SL_FULL
+#define SL_GROUP cp_SL_GROUP
+#define SL_GROUPS cp_SL_GROUPS
+#define SL_NAME cp_SL_NAME
 #define SPR cp_SPR
 #define SRr cp_SRr
 #define STACK cp_STACK
@@ -614,6 +621,9 @@
 #define shift_c cp_shift_c
 #define show_t cp_show_t
 #define sine cp_sine
+#define sl_group cp_sl_group
+#define sl_next cp_sl_next
+#define sl_view cp_sl_view
 #define sn cp_sn
 #define spill_ cp_spill_
 #define spr cp_spr
