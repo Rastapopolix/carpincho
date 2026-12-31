@@ -234,6 +234,7 @@
 #define TO_Y cp_TO_Y
 #define TW_COUNT cp_TW_COUNT
 #define TW_DEEP cp_TW_DEEP
+#define TW_LATE cp_TW_LATE
 #define TW_OFF cp_TW_OFF
 #define TW_SIDE cp_TW_SIDE
 #define UV_BARE cp_UV_BARE
@@ -488,6 +489,11 @@
 #define land_top cp_land_top
 #define land_view cp_land_view
 #define land_way cp_land_way
+#define late_c cp_late_c
+#define late_here cp_late_here
+#define late_step cp_late_step
+#define late_x cp_late_x
+#define late_y cp_late_y
 #define ld cp_ld
 #define ld_cdr cp_ld_cdr
 #define ld_mx cp_ld_mx
@@ -522,6 +528,8 @@
 #define lo_x cp_lo_x
 #define look cp_look
 #define lotus cp_lotus
+#define lp_ cp_lp_
+#define lp_at cp_lp_at
 #define mark cp_mark
 #define mark_at cp_mark_at
 #define mel_ cp_mel_

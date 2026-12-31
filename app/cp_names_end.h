@@ -131,6 +131,7 @@
 #undef LAND_PIC
 #undef LAND_PICS
 #undef LAND_SIN
+#undef LATE_
 #undef LE_BRIDGE
 #undef LE_BUDDHA
 #undef LE_CHERRY
@@ -284,6 +285,7 @@
 #undef TO_Y
 #undef TW_COUNT
 #undef TW_DEEP
+#undef TW_LATE
 #undef TW_OFF
 #undef TW_SIDE
 #undef UI_MS
@@ -544,6 +546,11 @@
 #undef land_top
 #undef land_view
 #undef land_way
+#undef late_c
+#undef late_here
+#undef late_step
+#undef late_x
+#undef late_y
 #undef ld
 #undef ld_cdr
 #undef ld_mx
@@ -578,6 +585,8 @@
 #undef lo_x
 #undef look
 #undef lotus
+#undef lp_
+#undef lp_at
 #undef mark
 #undef mark_at
 #undef mel_

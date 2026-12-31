@@ -47,11 +47,23 @@ int note_midi(int d)
 }
 static int twin_(void) { return mv[MV_TWIN] ? (P.twin ? TW_OFF : TW_SIDE) : P.twin; }
 static int how_(void) { return mv[MV_SPILL] ? H_SPILL : P.how; }
-/* the chord's column: yours, or the twin's when it swims at your SIDE; HOLD keeps the one it was pressed on */
+/* LATE: the twin goes where you went, LATE_ 16ths behind: a canon. What is kept a 16th is the column the chord came from, so its chord is yours of a bar
+ * ago to the note, and where you were bound for, so it swims there as you did. Always kept, so it has a path as soon as it is asked for */
+#define LATE_ 16u
+static struct { uint8_t c, x, y; } lp_[LATE_]; static uint32_t lp_at; static uint8_t late_c, late_x, late_y;
+static void late_here(void) { uint32_t i; for (i = 0; i < LATE_; i++) { lp_[i].c = late_c = (uint8_t)rd_(L.x); lp_[i].x = (uint8_t)rd_(L.tx); lp_[i].y = (uint8_t)rd_(L.ty); } late_x = lp_[0].x; late_y = lp_[0].y; L.wx = L.x; L.wy = L.y; }   /* no path yet: with you */
+static void late_step(void)
+{
+    const uint32_t i = lp_at++ % LATE_;
+    late_c = lp_[i].c; late_x = lp_[i].x; late_y = lp_[i].y;
+    lp_[i].c = (uint8_t)rd_(L.x); lp_[i].x = (uint8_t)rd_(L.tx); lp_[i].y = (uint8_t)rd_(L.ty);
+}
+/* the chord's column: yours, or the twin's when it swims at your SIDE, or LATE; HOLD keeps the one it was pressed on */
 static int col_(void)
 {
     int c = rd_(L.x);
     if (twin_() == TW_SIDE) c = DEG - 1 - c;
+    if (twin_() == TW_LATE) c = late_c;
     if (mv[MV_HOLD]) { if (!was_hold) { was_hold = 1; hx_ = c; } return hx_; }
     was_hold = 0;
     return c;
@@ -186,9 +198,9 @@ void eng_boot(void)
     led[0] = 57; led[1] = 60; led[2] = 64;
     for (i = 0; i < MV_COUNT; i++) mv[i] = 0;
     for (i = 0; i < NYZ; i++) { inside[i] = 0; L.zx[i] = -1; }
-    calm_none(); look();
+    calm_none(); late_here(); look();
 }
-void eng_start(void) { s16 = wat = wround = 0; spill_ = 0; L.key = 0; calm_none(); }
+void eng_start(void) { s16 = wat = wround = 0; spill_ = 0; L.key = 0; calm_none(); late_here(); }
 void eng_scene(uint32_t moves, int wake)
 {
     int i;
@@ -268,8 +280,8 @@ void eng_step(note_fn out)
         if (w->rec >= WMAX) eng_rec(0);
     } else if (L.wake) swim_wake();
     for (i = 0; i < NYZ; i++) if (P.z[i].on && P.z[i].goes && L.zx[i] >= 0) { L.zx[i] += 0.0625f; if (L.zx[i] > DEG - 1) L.zx[i] = 0; }
-    calm_step(); look();
-    moved = rd_(L.x) != px_; px_ = rd_(L.x); py_ = rd_(L.y);
+    calm_step(); i = late_c; late_step(); look();
+    moved = twin_() == TW_LATE ? late_c != i : rd_(L.x) != px_; px_ = rd_(L.x); py_ = rd_(L.y);
     switch (how_()) {
     case H_CHORD:
         if (q && (s % (r * 2u) == 0 || moved)) { for (i = 0; i < 3; i++) hit(i, 80, out); for (i = 0; i < L.flock; i++) sing(i, 70, 0, 1, out); }
@@ -297,6 +309,7 @@ void eng_run(float dt, int playing, note_fn out)
     float k = dt * 6.2f, dx = L.tx - L.x, dy = L.ty - L.y;
     if (k > 1.f) k = 1.f;
     L.x += dx * k; L.y += dy * k;
+    if (!playing) late_here(); else { L.wx += ((float)late_x - L.wx) * k; L.wy += ((float)late_y - L.wy) * k; }
     if (playing) { calm_burst(dt, out); return; }
     if (L.flock || bq_n || calm_) calm_none();                 /* (stopped: they are gone, without a sound) */
     if (dx * dx < 0.16f && dy * dy < 0.16f) {                  /* stopped: heard where it arrives */

@@ -13,7 +13,7 @@
 enum { V_B1, V_B2, V_B3, V_YOU, V_BELL, V_G1 };                      /* the voices: three birds, you, a yuzu; V_G1 on, only for the rings: the birds that came to it (CALM) */
 enum { H_CHORD, H_SPILL, H_LINE, H_ROAM, H_COUNT };            /* PLAY */
 enum { OR_BIRDS, OR_UP, OR_DOWN, OR_UD, OR_RAND, OR_COUNT };     /* LINE's ORDR */
-enum { TW_OFF, TW_SIDE, TW_DEEP, TW_COUNT };                   /* TWIN */
+enum { TW_OFF, TW_SIDE, TW_DEEP, TW_LATE, TW_COUNT };          /* TWIN. FIXED: only add at the end (saved) */
 enum { MV_DIVE, MV_TWIN, MV_SPILL, MV_HOLD, MV_COUNT };        /* the first four black keys */
 enum { NRATE = 5, NSCALE = 23, NSTACK = 5, NTIME = 4, NRATIO = 5 };
 enum { SD_FM, SD_FLUTE, SD_REED, SD_PLUCK, SD_COUNT };        /* the kinds of sound */
@@ -39,6 +39,7 @@ typedef struct {                                               /* the engine's, 
     float x, y, tx, ty, zx[NYZ];
     uint8_t key, wake, rec, chord[3], midi[5], round;          /* key: moved by a yuzu; wake, rec: 0 none, else slot + 1; round: the wake's turns, mod DEG */
     uint16_t at, n;                                            /* the wake's place, its length (REC: so far) */
+    float wx, wy;                                              /* LATE: the twin, on your own path a bar ago */
     uint8_t flock, off, near, gm[3], gof[3];                        /* CALM: how many have come; startled, and still singing as they go; 16ths till the next (255: none on its way); the note each takes, 0 none, and which of the three it sits with: it plays where that one does */
 } live_t;
 typedef struct { uint8_t v, vel; float x, y; } ev_t;

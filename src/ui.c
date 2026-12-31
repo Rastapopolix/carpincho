@@ -511,7 +511,7 @@ static void head(const char *t, const char *right)             /* the name, and 
 }
 static void dials(void)
 {
-    static const char *const HOW[H_COUNT] = {"CHORD", "SPILL", "LINE", "ROAM"}, *const RATE[NRATE] = {"1/2", "1/4", "1/8.", "1/8", "1/16"}, *const TW[TW_COUNT] = {"OFF", "SIDE", "DEEP"};
+    static const char *const HOW[H_COUNT] = {"CHORD", "SPILL", "LINE", "ROAM"}, *const RATE[NRATE] = {"1/2", "1/4", "1/8.", "1/8", "1/16"}, *const TW[TW_COUNT] = {"OFF", "SIDE", "DEEP", "LATE"};
     static const char *const STN[NSTACK] = {"3RDS", "4THS", "5THS", "WIDE", "2NDS"};
     static const char *const RTN[NRATIO] = {"1/2", "1", "2", "3", "3.5"}, *const TMN[NTIME] = {"1/16", "1/8", "1/8.", "1/4"};
     static const char *const SDN[SD_COUNT] = {"FM", "FLUTE", "REED", "PLUCK"};

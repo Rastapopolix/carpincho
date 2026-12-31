@@ -31,7 +31,7 @@ scenes with three 8-bar swims each fit. A scene leaves the tempo, the outputs an
 | | |
 | --- | --- |
 | `src/engine.c` | the pond: chord, melody, twin, wakes, yuzu |
-| | CALM (off): `calm_step`, birds that land when you stay, `perch` their notes, `sing` where they play |
+| | TWIN on LATE: `late_step`, your path a bar ago. CALM (off): `calm_step`, birds that land when you stay, `perch` their notes, `sing` where they play |
 | `src/synth.c` | the voices, the echo, the reverb, DIVE |
 | `src/out.c`, `src/run.c` | FM-1, MIDI, crow, Just Friends, W/; PLAY and the clock (after Insular's) |
 | `src/ui.c`, `src/draw.c` | the panel; the pictures |

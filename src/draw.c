@@ -324,6 +324,7 @@ static void pond_view(int top, int bot, int reed)
     if (reed) { lotus(bot); reeds(bot - 1); }
     if (dive_ < 0.2f) mirror(S_SWIM, bx, rd(sy(Y_)) + 6, sw_[0].face < 0, 10, bot - (reed ? 14 : 4), beast_q());
     if (tn == TW_SIDE) beast(sx(DEG - 1 - X_), sy(Y_), -dir_, moving, 1);
+    if (tn == TW_LATE) { static int d_ = 1; static float was; const float x = L.wx; if (x > was + 0.02f) d_ = 1; else if (x < was - 0.02f) d_ = -1; was = x; beast(sx(x), sy(L.wy), d_, moving, 1); }
     if (tn == TW_DEEP) beast(sx(X_), sy(DEG - 1 - X_), dir_, moving, 1);
     beast(bx, sy(Y_), cam_ > 0.6f ? 1 : cam_ < -0.6f ? -1 : dir_, moving, 0);
     flock(bx, sy(Y_), dive_);

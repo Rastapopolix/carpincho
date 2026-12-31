@@ -18,7 +18,7 @@ static void shot(const char *n) { char p[99]; int i, w = ui_view == UV_WIDE ? 24
 static void press(int b) { ui_btn(b, 1); ui_btn(b, 0); }
 static void at(int x, int y) { run_cmd(C_TO | (uint32_t)x << 6 | (uint32_t)y); }
 static void line(void) { press(B_SEL); press(B_HOME); if (!playing) press(B_PLAY); P.how = H_LINE; at(8, 12); press(B_HOME); go(1500); ui_enc(K_1, 3); ui_enc(K_2, 1); go(1600); shot("screen-line"); }
-static void calm(void) { press(B_PLAY); press(B_SEL); press(B_HOME); ui_pond(0); P.calm = 1; P.bpm = 200; at(9, 11); press(B_PLAY); go(5200); shot("screen-calm"); }
+static void calm(void) { press(B_PLAY); press(B_SEL); press(B_HOME); ui_pond(0); P.calm = 1; P.bpm = 200; at(9, 11); press(B_PLAY); go(5200); shot("screen-calm"); P.calm = 0; P.bpm = 92; P.twin = TW_LATE; at(4, 15); go(3000); at(9, 9); go(500); at(16, 6); go(700); shot("screen-late"); P.twin = 0; }
 int main(int argc, char **argv)
 {
     syn_boot(44100, mem, sizeof mem); run_boot(44100); eng_boot(); out_boot(); crow_here = 1; ui_boot(); (void)argv; day = argc > 1; if (day) P.ink = P.day = 1;
