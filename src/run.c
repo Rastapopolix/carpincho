@@ -3,6 +3,9 @@
  * while it comes; with IN 1 on CLK, each rise of crow's input 1 is a step. The main loop asks through run_cmd: only the
  * audio touches the engine and the voices. After Insular's run.c. */
 #include "out.h"
+#ifndef CP_POOL
+#define CP_POOL
+#endif
 #ifndef CP_PUBLISH
 #define CP_PUBLISH() __asm__ volatile("" ::: "memory")
 #endif
@@ -21,16 +24,33 @@ void run_cmd(uint32_t c) { if (cw_ - cr_ < 16u) { cq_[cw_ & 15u] = (uint16_t)c; 
 void run_boot(float sr) { rate = sr; }
 float run_rate(void) { return rate; }
 /* SWING: every other 16th late, 0 to 25 percent of the two (shown 50 to 75). The clocks out stay even; with crow's input as the clock its pulses play as they come */
+pond_t sc_buf CP_POOL;
+volatile uint8_t sc_st, sc_mv, sc_wk, sc_when, ui_hands;
+static uint32_t sc_n, owed_;                                   /* the 16ths since PLAY or the last scene; pulses of a clock from outside, put off */
+/* the scene that is ready: its pond changes places with P, byte by byte. What a scene leaves alone goes over as it is now */
+static void sc_take(void)
+{
+    uint8_t *a = (uint8_t *)&P, *b = (uint8_t *)&sc_buf; uint32_t i;
+    CP_PUBLISH(); out_let_all();
+    sc_buf.ver = P.ver; sc_buf.bpm = P.bpm; sc_buf.ink = P.ink; sc_buf.day = P.day; sc_buf.mclk = P.mclk; sc_buf.cclk = P.cclk; sc_buf.cin = P.cin;
+    for (i = 0; i < 4u; i++) { sc_buf.o[i].out = P.o[i].out; sc_buf.o[i].och = P.o[i].och; sc_buf.o[i].dev = P.o[i].dev; }
+    for (i = 0; i < sizeof P; i++) { const uint8_t t = a[i]; a[i] = b[i]; b[i] = t; }
+    eng_scene(sc_mv, sc_wk); sc_n = 0;
+    CP_PUBLISH(); sc_st = SC_TAKEN;
+}
+static int sc_due(void) { return sc_st == SC_READY && !L.rec && sc_n && !(sc_n & ((16u << (sc_when & 3u)) - 1u)); }
 static uint32_t sg_n; static float sg_in; static uint8_t sg_on;   /* the 16ths since the start; one that waits, and how many frames more */
 static float sg_late(void) { return by_crow() ? 0 : (float)P.swing * .02f; }   /* of a 16th */
 static void step(void)
 {
-    const float h = sg_n++ & 1u ? sg_late() : 0;
+    float h;
     if (sg_on) { sg_on = 0; eng_step(out_note); }
+    if (sc_due()) sc_take();
+    sc_n++; h = sg_n++ & 1u ? sg_late() : 0;
     out_clock_step();
     if (h > 0) { sg_on = 1; sg_in = h * run_step_frames; } else eng_step(out_note);
 }
-static void sg_from(uint32_t n) { sg_n = n; sg_on = 0; pc = 0; acc = 0; }
+static void sg_from(uint32_t n) { sg_n = sc_n = n; sg_on = 0; pc = 0; acc = 0; }
 uint32_t run_len_ms(uint32_t len)                              /* a note's length: an odd number of 16ths ends on one of the other kind */
 {
     const float h = playing && len & 1u ? sg_n & 1u ? sg_late() : -sg_late() : 0;
@@ -41,8 +61,9 @@ static void pulse(void)
     if (!pc) step();
     pc = (pc + 1u) % 6u;
 }
+static int sc_wait(void) { return ui_hands && !pc && sc_due(); }
 static void start(int rewind) { if (rewind) { eng_start(); sg_from(0); } playing = 1; }
-static void stop(void) { playing = 0; out_off_all(); }
+static void stop(void) { playing = 0; owed_ = 0; out_off_all(); }
 void run_pulse_in(uint32_t ms)
 {
     uint32_t d = ms - ext_ms;
@@ -53,7 +74,7 @@ void run_pulse_in(uint32_t ms)
     } else ext_iv = 0;
     ext_have = 1; ext_ms = ms;
     ext_n = (uint32_t)(rate * 0.5f);
-    if (playing && !by_crow()) pulse();
+    if (playing && !by_crow()) { if (owed_ || sc_wait()) owed_++; else pulse(); }
 }
 int run_ext(void) { return ext_n != 0; }                       /* a clock from outside sets the tempo now */
 void run_start_in(int rewind) { ext_n = (uint32_t)(rate * 0.5f); start(rewind); }
@@ -79,6 +100,8 @@ void run_block(uint32_t n)
         else if (c >> 12 == C_WAKE >> 12) eng_wake((int)(c & 3u) % NWK);
         else if (c >> 12 == C_REC >> 12) eng_rec((int)(c & 3u) % NWK);
     }
+    if (!playing && sc_st == SC_READY && !ui_hands && !L.rec) sc_take();      /* (stopped: at once) */
+    while (owed_ && playing && !sc_wait()) { owed_--; pulse(); }
     if (reset_) { reset_ = 0; eng_start(); sg_from(0); }
     if (key_) {                                                /* volts, in cents from C; between two notes it stays */
         const int c = cents_ + 1200000 + 50, near = c % 100 - 50; key_ = 0;
@@ -90,12 +113,12 @@ void run_block(uint32_t n)
     per = run_step_frames / 6.f;
     if (by_crow()) {                                  /* crow's clock: a step an edge, two a block at most */
         uint8_t e = edges; uint32_t k = 0;
-        while (edges_seen != e) { edges_seen++; if (playing && k++ < 2u) step(); }
+        while (edges_seen != e && !(ui_hands && sc_due())) { edges_seen++; if (playing && k++ < 2u) step(); }
     } else {
         edges_seen = edges;
         if (playing && !ext_n) {
             acc -= (float)n;
-            while (acc <= 0) { out_midi_rt(0xF8u); pulse(); acc += per; }
+            while (acc <= 0 && !sc_wait()) { out_midi_rt(0xF8u); pulse(); acc += per; }
         }
     }
     if (playing && sg_on && (sg_in -= (float)n) <= 0) { sg_on = 0; eng_step(out_note); }

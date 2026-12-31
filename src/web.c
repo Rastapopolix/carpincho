@@ -13,7 +13,8 @@ void host_midi(uint32_t p) { if (mw < 64u) mq[mw++] = p; }
 /* the FM-1's flash sector, here: the page fills it before boot and keeps it when saved() moves on */
 static uint8_t sector[4096]; static uint32_t saves;
 int kp_read(uint8_t *b, uint32_t n) { uint32_t i; for (i = 0; i < n; i++) b[i] = sector[i]; return 1; }
-int kp_write(const uint8_t *b, uint32_t n) { uint32_t i; for (i = 0; i < n; i++) sector[i] = b[i]; saves++; return 1; }
+int kp_write(const uint8_t *b, uint32_t n) { uint32_t i; for (i = 0; i < n; i++) sector[i] = b[i]; for (i = 0; i < SC_LEN; i++) sector[SC_AT + i] = sc_im[i]; saves++; return 1; }
+int sc_read(uint8_t *b, uint32_t n) { uint32_t i; for (i = 0; i < n; i++) b[i] = sector[SC_AT + i]; return 1; }
 X(store) uint8_t *store(void) { return sector; }
 X(saved) uint32_t saved(void) { return saves; }
 X(rate) void rate_(float r) { syn_boot(r, mem, sizeof mem); run_boot(r); }

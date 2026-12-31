@@ -284,34 +284,43 @@ static uint32_t app_audio_done(uint32_t all)
 #include "ota.c"
 #include "ota_hw.c"
 int kp_read(uint8_t *b, uint32_t n) { return flash_ok && !st_read(KP_AT, b, n); }
-int kp_write(const uint8_t *b, uint32_t n)         /* erased (the sound stops, 0.05 - 0.3 s), written, read back; twice at most */
+enum { SC_AT_ = 1024, SC_LEN_ = 2816 };                 /* src/ui.h's */
+_Static_assert(sizeof cp_sc_im == SC_LEN_, "the scenes");
+int sc_read(uint8_t *b, uint32_t n) { return flash_ok && !st_read(KP_AT + SC_AT_, b, n); }
+static int kp_same(uint32_t at, const uint8_t *b, uint32_t n)
 {
-    uint8_t r[128];
-    uint32_t tries, i, j;
+    uint8_t r[128]; uint32_t i, j;
+    for (i = 0; i < n; i += sizeof r) {
+        if (st_read(at + i, r, sizeof r)) return 0;
+        for (j = 0; j < sizeof r; j++) if (r[j] != b[i + j]) return 0;
+    }
+    return 1;
+}
+static int kp_put(const uint8_t *b, uint32_t n, const uint8_t *b2, uint32_t n2)   /* one after the other: erased (the sound stops, 0.05 - 0.3 s), written, read back; twice at most */
+{
+    uint32_t tries;
     for (tries = 0; flash_ok && tries < 2u; tries++) {
         fm1_wdt_feed();
-        if (st_erase(KP_AT) || st_prog(KP_AT, b, n)) continue;
-        for (i = 0; i < n; i += sizeof r) {
-            if (st_read(KP_AT + i, r, sizeof r)) break;
-            for (j = 0; j < sizeof r && r[j] == b[i + j]; j++) {}
-            if (j < sizeof r) break;
-        }
-        if (i >= n) return 1;
+        if (st_erase(KP_AT) || st_prog(KP_AT, b, n) || (n2 && st_prog(KP_AT + n, b2, n2))) continue;
+        if (kp_same(KP_AT, b, n) && kp_same(KP_AT + n, b2, n2)) return 1;
     }
     return 0;
 }
+int kp_write(const uint8_t *b, uint32_t n) { return kp_put(b, n, cp_sc_im, SC_LEN_); }
 /* the backup of what SAVE keeps */
 #define BK_1 'C'
 #define BK_2 'P'
 #define BK_AT KP_AT
-#define BK_LEN 1024u
+#define BK_LEN (SC_AT_ + SC_LEN_)
+#define BK_BODY 1024u                                   /* (the pond's, under its own CRC; a backup from before the scenes ends there) */
+#define BK_MORE(im) cp_sc_sound((im) + BK_BODY)
 #define BK_MAGIC 0x31524143u
 #define BK_CRC 4u
 #define BK_BUSY() (cp_playing != 0)
 #define BK_ALIEN() (cp_kp_state == cp_KS_OTHER)
-#define BK_PUT(im) kp_write(im, BK_LEN)
-#define BK_LOAD() do { (void)cp_kp_open(); cp_scale_user(cp_user_bits()); } while (0)
-_Static_assert(sizeof cp_kp_im == BK_LEN, "the whole image");
+#define BK_PUT(im) kp_put(im, BK_LEN, 0, 0)
+#define BK_LOAD() do { (void)cp_kp_open(); cp_sc_open(); cp_scale_user(cp_user_bits()); } while (0)
+_Static_assert(sizeof cp_kp_im == BK_BODY && BK_LEN == 3840u, "the whole image");
 #include "backup.c"
 static void app_boot_storage(void)                      /* what an interrupted update left (what is kept: ui_boot) */
 {

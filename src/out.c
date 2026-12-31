@@ -98,6 +98,7 @@ static int held(int kind, int ch, int note)                    /* the place of a
     for (i = 0; i < NOFF; i++) if (off_[i].kind == kind && off_[i].ch == ch && (kind == O_JF || off_[i].note == note)) return i;
     return -1;
 }
+void out_let_all(void) { int i; for (i = 0; i < NOFF; i++) if (off_[i].kind) let_go(i); }
 void out_off_all(void) { int i; for (i = 0; i < NOFF; i++) if (off_[i].kind) let_go(i); syn_off(); }
 
 /* ---- crow ---- */

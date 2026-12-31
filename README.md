@@ -14,6 +14,10 @@ Mouse (1986), whose idea it is to steer harmony with one pointer. No code from e
 keeps it all in flash sector `0xF9000` (`CAR1`, `src/keep.c`), shared with Reel, Tessera MIDI, Achuma, Insular and Ferric: each overwrites
 the others'. Carpincho asks before it writes over what isn't its own.
 
+**Scenes** (GLO, GLO): eight whole ponds, `src/scene.c`, in the same sector after the pond's 1024 bytes (`CSC1`). SAVE + a white key keeps one, the key
+alone brings it in on the bar. The main loop makes the next pond ready, the audio swaps it in (`src/run.c`). A swim is packed to a few bits a step, so eight
+scenes with three 8-bar swims each fit. A scene leaves the tempo, the outputs and where you are alone.
+
     ./test.sh         the tests
     ./build.sh        the package, tessera/build/carpincho*.fwsc (toolchain and SDK as for Tessera)
     web/build.sh      the site, build/site (clang, wasm-ld)
@@ -31,7 +35,7 @@ the others'. Carpincho asks before it writes over what isn't its own.
 | `src/out.c`, `src/run.c` | FM-1, MIDI, crow, Just Friends, W/; PLAY and the clock (after Insular's) |
 | `src/ui.c`, `src/draw.c` | the panel; the pictures |
 | `src/setup.c`, `own.h`, `wires.c`, `menu.c` | the settings, HOME held; MIDI + CROW, MONITOR; crow's inputs. The same files as Insular's and Ferric's, but `menu.c`, its own rows |
-| `src/keep.c` | what SAVE keeps |
+| `src/keep.c`, `src/scene.c` | what SAVE keeps; the scenes |
 | `app/app.c`, `app/device.c` | the FM-1: Tessera's `app_*` hooks; knob acceleration, lights, screen off, battery (the same in the four panel firmwares) |
 | `src/web.c`, `docs/`, `web/` | the browser and the site |
 
