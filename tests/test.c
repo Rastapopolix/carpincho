@@ -274,7 +274,7 @@ int main(void)
     /* anything at all */
     fuzz = 1; srand(1); { float pk = 0; int nan = 0, off = 0; crow_here = 1;
       for (i = 0; i < 400000; i++) {
-        int r = rand() % 20; if (i % 97 == 0) { ui_btn(B_HOME, 1); for (k = 0; k < 13; k++) ui_draw(); } if (r < 8) ui_key(rand() % 28 - 1, rand() & 1); else if (r < 13) ui_btn(rand() % 15, rand() & 1); else ui_enc(rand() % 8, rand() % 61 - 30);
+        int r = rand() % 20; if (i % 97 == 0) { ui_btn(B_HOME, 1); for (k = 0; k < 13; k++) ui_draw(); } { const int q = rand(), w = rand(); if (r < 8) ui_key(w % 28 - 1, q & 1); else if (r < 13) ui_btn(w % 15, q & 1); else ui_enc(w % 8, q % 61 - 30); }   /* (drawn one by one: a call's arguments may be worked out in any order, and gcc and clang differ) */
         if (i % 7 == 0) crow_here = rand() % 9 > 0;
         if (i % 50 == 0) run_pulse_in(i);
         if (i % 3 == 0) run_block(32 * (1 + rand() % 200));
@@ -284,6 +284,9 @@ int main(void)
         if (L.tx < 0 || L.tx > 21 || L.ty < 0 || L.ty > 21 || L.wake > 3 || L.rec > 3 || P.bpm < 40 || P.bpm > 220) { puts("FAIL out of the pond"); return 1; }
       }
       ok("400000 random moves: the sound stays whole", !nan && pk > .05f); ok("  and the picture", !off); printf("     peak %.2f, pond_t %zu B\n", pk, sizeof(pond_t)); }
+    for (i = 0; i < B_COUNT; i++) ui_btn(i, 0);
+    for (i = 0; i < 27; i++) ui_key(i, 0);
+    if (L.rec) press(B_REC);                                   /* (hands off: one left on OCT+ or SAVE makes EDIT mean something else) */
     sound_test();
     kept_test(); scene_test();
     /* another host's rate (Andamento: 48 kHz): a step's length in ms the same */
