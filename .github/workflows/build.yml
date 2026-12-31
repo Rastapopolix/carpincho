@@ -59,6 +59,7 @@ jobs:
       - run: web/build.sh
       - run: node tests/web_test.mjs
       - run: node tests/backup_test.mjs
+      - run: node tests/midirec_test.mjs
       - uses: actions/upload-artifact@v4
         with:
           name: site
