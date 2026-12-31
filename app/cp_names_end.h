@@ -2,6 +2,7 @@
 #undef ABOUT_QR
 #undef AT
 #undef BK
+#undef BURST_S
 #undef B_ARP
 #undef B_COUNT
 #undef B_EDIT
@@ -17,6 +18,7 @@
 #undef B_SAVE
 #undef B_SEL
 #undef B_SEQ
+#undef CALM16
 #undef CQ
 #undef CR_12
 #undef CR_12E
@@ -34,6 +36,7 @@
 #undef C_WAKE
 #undef DEG
 #undef ECHO_LEN
+#undef FAR_
 #undef FB_N
 #undef FD_0
 #undef FD_KEPT
@@ -112,6 +115,7 @@
 #undef KP_WAKE
 #undef KP_YUZU
 #undef KSET
+#undef KSET_0
 #undef KS_FREE
 #undef KS_NONE
 #undef KS_OTHER
@@ -142,6 +146,7 @@
 #undef MV_HOLD
 #undef MV_SPILL
 #undef MV_TWIN
+#undef NCALM
 #undef NEAR
 #undef NINK
 #undef NN
@@ -153,10 +158,12 @@
 #undef NSCALE
 #undef NSCALES
 #undef NSCSET
+#undef NSCSET_0
 #undef NSTACK
 #undef NTIME
 #undef NUNDO
 #undef NVOX
+#undef NVOX_0
 #undef NWK
 #undef NYZ
 #undef OHI
@@ -293,6 +300,7 @@
 #undef V_B2
 #undef V_B3
 #undef V_BELL
+#undef V_G1
 #undef V_YOU
 #undef W
 #undef WASH
@@ -323,8 +331,17 @@
 #undef boot_t
 #undef boot_view
 #undef bot_
+#undef bq_at
+#undef bq_m
+#undef bq_n
+#undef bq_t
+#undef bq_v
 #undef bw_
 #undef by_crow
+#undef calm_
+#undef calm_burst
+#undef calm_none
+#undef calm_step
 #undef cam_
 #undef card
 #undef card_t
@@ -411,12 +428,18 @@
 #undef fire
 #undef fl
 #undef fl_
+#undef flock
+#undef flock_step
 #undef foot
 #undef frame
 #undef fsin
 #undef get_
 #undef glide_at
 #undef glyph
+#undef gone_n
+#undef gone_t
+#undef gone_x
+#undef gone_y
 #undef h_show
 #undef h_wrap
 #undef harm_pic
@@ -461,8 +484,10 @@
 #undef hw_put
 #undef hw_same
 #undef hw_say
+#undef hx4
 #undef hx_
 #undef hy0_
+#undef hy_
 #undef hz
 #undef hz_
 #undef idle_t
@@ -609,6 +634,7 @@
 #undef par
 #undef path
 #undef pc
+#undef perch
 #undef pf
 #undef playing
 #undef plus
@@ -669,6 +695,7 @@
 #undef s16
 #undef s16_
 #undef s_
+#undef sat_
 #undef save_on
 #undef save_t
 #undef save_used
@@ -727,11 +754,13 @@
 #undef shift_c
 #undef show_t
 #undef sine
+#undef sing
 #undef sl_group
 #undef sl_next
 #undef sl_view
 #undef sn
 #undef spill_
+#undef spn_
 #undef spr
 #undef spr_t
 #undef sprq
@@ -808,6 +837,7 @@
 #undef ui_t
 #undef ui_t_all
 #undef ui_t_len
+#undef ui_t_ln
 #undef ui_t_now
 #undef ui_t_page
 #undef ui_view

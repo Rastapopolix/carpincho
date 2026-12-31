@@ -18,7 +18,7 @@ static float tt;                                               /* seconds, a thi
 static float X_, Y_, dive_;                                    /* where it is; how far under, eased */
 static int dir_ = 1, moving;
 static struct { float x, y, r; uint8_t v, on; } rg[9]; static uint32_t rgn, evr;
-static float hop_[5], zhit[NYZ];
+static float hop_[8], zhit[NYZ];
 /* one water: what floats goes with it, and what swims is seen against it. cam_: how far the coast went by since the last picture
  * (+: the scenery goes left), nearer water faster; wx_: the sum. A swimmer keeps its last wash on the water, in 1/16 dots */
 #define WASH 22
@@ -240,6 +240,24 @@ static void beast(float x, float y, int d, int wake, int ghost)
         sprq(up ? S_HOP : S_BIRD, x + (f ? 1.f : -1.f) * (float)(14 - U[i]) * q, t + z + D[i] - (up ? 3 : 0), f, vi(i), q < 0.8f ? 0.7f : 1.f);
       } }
 }
+/* CALM's birds. They come over from the shore in the last beat before they land, sit where the three don't, and startled they are off, each its own way */
+static float gone_t = 9.f, gone_x[3], gone_y[3]; static int gone_n, sat_;   /* seconds since they went, from where, how many; how many sat in the last picture */
+static void flock_step(float dt)
+{
+    if (L.flock < sat_) { gone_n = sat_; gone_t = 0; ld_still = 0; ld_stars = 4.f; }   /* (and the stars with them) */
+    sat_ = L.flock; if (gone_t < 9.f) gone_t += dt;
+}
+static void flock(float bx, float by, float dv)
+{
+    static const int8_t SEAT[3][2] = {{10, -1}, {-17, 6}, {-7, 1}}, OFF_[3][2] = {{38, -40}, {-46, -34}, {52, -26}};   /* on the head, by the tail, on the middle one of the three */
+    const int f = sw_[0].face < 0, flap = (int)(tt * 10.f); int i, n = L.flock; const float q = f ? -sw_[0].face : sw_[0].face; const int t = rd(by) - 12 + (fsin(sw_[0].ph) > 0.3f) + rd(dv * 7.f);
+    for (i = 0; i < 3; i++) {
+        float x = bx + (f ? -1.f : 1.f) * (float)SEAT[i][0] * q - 2.f, y = (float)(t + SEAT[i][1]);
+        if (i < n) { const int up = hop_[V_G1 + i] > 0; if (dv < 0.6f) spr(up ? S_HOP : S_BIRD, rd(x), rd(y) - (up ? 3 : 0), f, vi(L.gof[i] % 3)); gone_x[i] = x; gone_y[i] = y; }
+        else if (i == n && L.near <= 4 && playing && dv < 0.6f) { float u = ((float)L.near - (float)run_phase() * (1.f / 256.f)) * 0.25f; if (u < 0) u = 0; if (rd(y - u * 34.f) > 9) spr(flap & 1 ? S_HOP : S_BIRD, rd(x + u * 46.f), rd(y - u * 34.f), 1, vi(i)); }
+    }
+    if (gone_t < 1.1f) for (i = 0; i < gone_n && i < 3; i++) { const float x = gone_x[i] + (float)OFF_[i][0] * gone_t * 1.6f, y = gone_y[i] + (float)OFF_[i][1] * gone_t * 1.5f; if (y > 10.f) spr((flap + i) & 1 ? S_HOP : S_BIRD, rd(x), rd(y), OFF_[i][0] < 0, vi(i)); }
+}
 static float beast_q(void) { float q = sw_[0].face < 0 ? -sw_[0].face : sw_[0].face; return q < 0.45f ? 0.45f : q; }
 static void mirror(int n, float cx, int y0, int f, int rows, int foot, float q)   /* a sprite's own reflection, rippling as the shore's do */
 {
@@ -308,6 +326,7 @@ static void pond_view(int top, int bot, int reed)
     if (tn == TW_SIDE) beast(sx(DEG - 1 - X_), sy(Y_), -dir_, moving, 1);
     if (tn == TW_DEEP) beast(sx(X_), sy(DEG - 1 - X_), dir_, moving, 1);
     beast(bx, sy(Y_), cam_ > 0.6f ? 1 : cam_ < -0.6f ? -1 : dir_, moving, 0);
+    flock(bx, sy(Y_), dive_);
     if (reed) head_yuzu(bx, sy(Y_));
 }
 static void legs(int y, float q)                               /* the waterline it stands in */

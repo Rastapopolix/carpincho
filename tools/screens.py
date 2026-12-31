@@ -18,6 +18,7 @@ static void shot(const char *n) { char p[99]; int i, w = ui_view == UV_WIDE ? 24
 static void press(int b) { ui_btn(b, 1); ui_btn(b, 0); }
 static void at(int x, int y) { run_cmd(C_TO | (uint32_t)x << 6 | (uint32_t)y); }
 static void line(void) { press(B_SEL); press(B_HOME); if (!playing) press(B_PLAY); P.how = H_LINE; at(8, 12); press(B_HOME); go(1500); ui_enc(K_1, 3); ui_enc(K_2, 1); go(1600); shot("screen-line"); }
+static void calm(void) { press(B_PLAY); press(B_SEL); press(B_HOME); ui_pond(0); P.calm = 1; P.bpm = 200; at(9, 11); press(B_PLAY); go(5200); shot("screen-calm"); }
 int main(int argc, char **argv)
 {
     syn_boot(44100, mem, sizeof mem); run_boot(44100); eng_boot(); out_boot(); crow_here = 1; ui_boot(); (void)argv; day = argc > 1; if (day) P.ink = P.day = 1;
@@ -31,10 +32,10 @@ int main(int argc, char **argv)
     press(B_HOME); go(2500); P.twin = TW_SIDE; at(6, 14); go(500); shot("screen-twin"); P.twin = TW_DEEP; go(900); shot("twin-deep"); P.twin = 0;
     at(14, 10); go(900); ui_key(1, 1); go(800); shot("screen-dive"); ui_key(1, 0); go(900);
     press(B_EDIT); go(300); shot("screen-voice"); press(B_EDIT); press(B_EDIT); { uint8_t was = P.snd[1]; ui_enc(K_2, 2); go(300); shot("screen-sound"); P.snd[1] = was; } press(B_FX); go(300); shot("screen-water"); press(B_GLO); go(300); shot("screen-clock"); { extern pond_t sc_buf; static const int K_[5] = {0, 2, 4, 6, 7}; const pond_t w_ = P; int i, d_ = P.day, k_ = P.ink; if (!playing) press(B_PLAY); go(100); press(B_GLO); for (i = 0; i < 5; i++) { ui_pond(i); ui_btn(B_SAVE, 1); ui_key(K_[i], 1); ui_key(K_[i], 0); ui_btn(B_SAVE, 0); } ui_key(4, 1); ui_key(4, 0); go(4000); (void)d_; (void)k_; shot("screen-scenes"); P = w_; go(300); press(B_GLO); } ui_btn(B_HOME, 1); go(600); ui_btn(B_HOME, 0); go(300); shot("screen-settings"); for (int i = 0; i < 8; i++) ui_enc(K_1, 1); press(B_OCTU); { extern void ui_cc(int from, int cc, int v); static pond_t was; was = P; ui_cc(0, 40, 88); go(40); ui_cc(0, 41, 64); go(3000); shot("screen-faders"); P = was; } press(B_OCTD); ui_enc(K_1, 1); press(B_OCTU); host_on = 1; run_heard(0x90, 60, 99); crow_in_((const uint8_t *)"^^change(1,1)\n", 14); shot("screen-monitor"); press(B_OCTD); ui_enc(K_1, -1); ui_enc(K_1, -1); press(B_OCTU); for (int i = 0; i < 4; i++) ui_enc(K_1, 1); for (int i = 0; i < 4; i++) P.o[i] = (dest_t){O_FM1, 0, 6, 84}; P.o[0] = (dest_t){O_CROW, CR_12, 6, 96}; P.cclk = 4; shot("screen-crow"); P.cclk = 0; P.o[0] = (dest_t){O_FM1, 0, 6, 84}; host_on = 0; press(B_HOME); P.ink = day ? 0 : 11; go(900); if (!day) { ui_btn(B_HOME, 1); go(600); ui_btn(B_HOME, 0); shot("settings-ocean"); press(B_HOME); } P.ink = day;
-    ui_btn(B_SAVE, 1); press(B_HOME); ui_btn(B_SAVE, 0); host_cpu = 31; shot("screen-about"); ui_enc(K_1, 1); shot("about-qr"); ui_enc(K_1, 1); shot("mark"); if (day) { line(); return 0; }
+    ui_btn(B_SAVE, 1); press(B_HOME); ui_btn(B_SAVE, 0); host_cpu = 31; shot("screen-about"); ui_enc(K_1, 1); shot("about-qr"); ui_enc(K_1, 1); shot("mark"); if (day) { line(); calm(); return 0; }
     press(B_HOME); P.ink = 9; go(2000); shot("screen-mosaic"); press(B_SEL); go(900); shot("mosaic-harmony"); press(B_ENV); go(900); shot("mosaic-out"); press(B_HOME); P.ink = P.day = 1; go(900); shot("screen-day"); P.ink = P.day = 0;
     ui_view = UV_WIDE; go(900); shot("wide"); ui_view = UV_BARE; go(300); shot("bare"); ui_view = UV_INSTALL; ui_prog = .45f; shot("install"); ui_fail = 1; shot("install-fail"); ui_view = UV_HUB; shot("hub"); ui_view = UV_LOGO; shot("logo"); ui_view = 0;
-    press(B_PLAY); go(63000); shot("still-1"); go(5000); shot("still-2"); go(4500); shot("still-3"); line();
+    press(B_PLAY); go(63000); shot("still-1"); go(5000); shot("still-2"); go(4500); shot("still-3"); line(); calm();
     return 0;
 }
 '''

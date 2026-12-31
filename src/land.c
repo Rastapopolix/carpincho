@@ -128,7 +128,7 @@ static void land_step(const char *name, float dt, int steering, int play)   /* a
 #endif
     if (!ld.put) land_hills();
     ld_still = steering ? 0 : ld_still < 60.f ? ld_still + dt : ld_still;
-    { float want = ld_still > 1.2f ? 22.f : 4.f; ld_stars += (want - ld_stars) * (want > ld_stars ? 0.02f : 0.08f); }
+    { float want = ld_still > 1.2f || L.flock ? 22.f : 4.f; ld_stars += (want - ld_stars) * (want > ld_stars ? 0.02f : 0.08f); }
     ld_rip += dt * (play ? 12.5f : 2.5f); if (ld_rip > 3000.f) ld_rip -= 3000.f;
     if (play) { ld_cdr += dt * 1.43f; if (ld_cdr >= 1350.f) ld_cdr -= 1350.f; }   /* (Tessera's: a dot each 0.7 s) */
     if (w && L.n && w->drift != 4) {
@@ -156,7 +156,7 @@ static void land_thing(uint32_t el, int gx, int H, int foot, int day)
     if (gy > H - 1) gy = H - 1;
     gy += 1 - h;
     if (lamp && !day) {                                        /* the glow, a step wider as a bird sings; a dark dot round the stone */
-        int R = 4 + (hop_[0] > 0 || hop_[1] > 0 || hop_[2] > 0);
+        int R = 4 + (hop_[0] > 0 || hop_[1] > 0 || hop_[2] > 0 || hop_[5] > 0 || hop_[6] > 0 || hop_[7] > 0);
         for (y = gy + 3 - R; y <= gy + 3 + R; y++) for (x = gx + 5 - R; x <= gx + 5 + R; x++) { int d = (x - gx - 5) * (x - gx - 5) + (y - gy - 3) * (y - gy - 3); if (!((x + y) & 1) && d <= R * R + 1 && y < land_top(x, H)) px(x, y, d <= 5 ? 1 : 2); }
         for (r = 0; r < h - 1; r++) for (c = 0; c < w; c++) if (p[r] >> (w - 1 - c) & 1) fill(gx + c - 1, gy + r - 1, 3, 3, 0);
     }

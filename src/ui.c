@@ -94,7 +94,7 @@ void ui_pond(int n)                                            /* a pond, its co
     const seed_t *s = &SEED[n % NPOND];
     int i;
     P.ver = 1; P.home = (uint8_t)(n % NPOND);
-    P.bpm = s->bpm; P.swing = 0; P.root = s->root; P.scale = s->scale; P.stack = s->stack; P.lead = 1; P.how = s->how; P.rate = s->rate; P.twin = s->twin; P.dive = 0; P.order = OR_BIRDS; P.octs = 1;
+    P.bpm = s->bpm; P.swing = 0; P.root = s->root; P.scale = s->scale; P.stack = s->stack; P.lead = 1; P.how = s->how; P.rate = s->rate; P.twin = s->twin; P.dive = 0; P.order = OR_BIRDS; P.octs = 1; P.calm = 0;
     P.echo = s->echo; P.time = s->time; P.fdbk = s->fdbk; P.rvrb = s->rvrb;
     P.tone[0] = s->tb; P.ratio[0] = s->rb; P.atk[0] = s->ab; P.dec[0] = s->db; P.tone[1] = s->ty; P.ratio[1] = s->ry; P.atk[1] = s->ay; P.dec[1] = s->dy; P.snd[0] = P.snd[1] = SD_FM;
     for (i = 0; i < 4; i++) P.on[i] = 1;
@@ -132,13 +132,14 @@ static const struct { uint8_t at, lo, hi; } KSET[] = {         /* part 1, a byte
     {AT(twin), 0, TW_COUNT - 1}, {AT(dive), 0, 100}, {AT(order), 0, OR_COUNT - 1}, {AT(octs), 1, 2}, {AT(on), 0, 1}, {AT(on) + 1, 0, 1}, {AT(on) + 2, 0, 1}, {AT(on) + 3, 0, 1},
     {AT(echo), 0, 100}, {AT(time), 0, NTIME - 1}, {AT(fdbk), 0, 100}, {AT(rvrb), 0, 100}, {AT(tone), 0, 100}, {AT(tone) + 1, 0, 100}, {AT(ratio), 0, NRATIO - 1}, {AT(ratio) + 1, 0, NRATIO - 1},
     {AT(atk), 0, 100}, {AT(atk) + 1, 0, 100}, {AT(dec), 0, 100}, {AT(dec) + 1, 0, 100}, {AT(ink), 0, NINK - 1}, {AT(day), 0, 1}, {AT(mclk), 0, 1}, {AT(cclk), 0, 4}, {AT(cin), 0, IN_COUNT - 1},
-    {AT(snd), 0, SD_COUNT - 1}, {AT(snd) + 1, 0, SD_COUNT - 1}, {AT(swing), 0, 25}};
+    {AT(snd), 0, SD_COUNT - 1}, {AT(snd) + 1, 0, SD_COUNT - 1}, {AT(swing), 0, 25}, {AT(calm), 0, NCALM - 1}};
+#define KSET_0 36u                                             /* with none of what came after, the part is as long as it was before there was any */
 enum { KP_SET = 1, KP_OUTS, KP_YUZU, KP_WAKE, KP_OWN, KP_PORTS, KP_FADERS };   /* PORTS: which device is at each of the four (pt_.id), then each voice's */
 static void own_out(uint8_t *b), own_in(const uint8_t *b, uint32_t n);   /* setup.c */
 static void kp_out(void)
 {
     const uint8_t *p = (const uint8_t *)&P; uint32_t a, i, k;
-    a = kp_part(KP_SET); for (i = 0; i < sizeof KSET / sizeof *KSET; i++) kp_b(p[KSET[i].at]); kp_end(a);
+    a = kp_part(KP_SET); for (i = 0; i < (P.calm ? sizeof KSET / sizeof *KSET : KSET_0); i++) kp_b(p[KSET[i].at]); kp_end(a);
     a = kp_part(KP_OUTS); for (i = 0; i < 4u; i++) { kp_b(P.o[i].out); kp_b(P.o[i].och); kp_b(P.o[i].len); kp_b(P.o[i].vel); } kp_end(a);
     a = kp_part(KP_YUZU); for (i = 0; i < NYZ; i++) { const yuzu_t *z = &P.z[i]; if (!z->on) continue; kp_b((int)i); kp_b(z->x); kp_b(z->y); kp_b(z->key); kp_b(z->note); kp_b(z->by); kp_b(z->goes); kp_b(z->vel); } kp_end(a);
     { uint8_t b[OWN_N]; own_out(b); a = kp_part(KP_OWN); for (i = 0; i < OWN_N; i++) kp_b(b[i]); kp_end(a); }
@@ -377,7 +378,7 @@ static void knob(int k, int d)
     }
     change(0x100u + (uint32_t)page * 64u + (uint32_t)(page == PG_WAKE ? ws : page == PG_YUZU ? zs : page == PG_OUT ? os : page == PG_VOICE ? vs : page == PG_POND ? ln : 0) * 4u + (uint32_t)k);
     if (page == PG_POND && ln) {                               /* HOME again: LINE */
-        if (k == 0) P.order = (uint8_t)turn(P.order, d, OR_COUNT); else if (k == 1) P.octs = add(P.octs, d, 1, 2); else return;
+        if (k == 0) P.order = (uint8_t)turn(P.order, d, OR_COUNT); else if (k == 1) P.octs = add(P.octs, d, 1, 2); else { if (k == 3) P.calm = add(P.calm, d, 0, NCALM - 1); return; }   /* (CALM is for every PLAY) */
         if (P.how != H_LINE || mv[MV_SPILL]) say("FOR PLAY: LINE");
         return;
     }
@@ -515,12 +516,12 @@ static void dials(void)
     static const char *const RTN[NRATIO] = {"1/2", "1", "2", "3", "3.5"}, *const TMN[NTIME] = {"1/16", "1/8", "1/8.", "1/4"};
     static const char *const SDN[SD_COUNT] = {"FM", "FLUTE", "REED", "PLUCK"};
     static const char *const ON[O_COUNT] = {"FM-1", "MIDI", "CROW", "JF", "W/"}, *const CR[CR_COUNT] = {"1/2", "3/4", "1/2E", "3/4E", "TR1", "TR2", "TR3", "TR4"};
-    static const char *const ORD[OR_COUNT] = {"BIRDS", "UP", "DOWN", "U+D", "RAND"};
+    static const char *const ORD[OR_COUNT] = {"BIRDS", "UP", "DOWN", "U+D", "RAND"}, *const CLM[NCALM] = {"OFF", "1BAR", "2BAR", "4BAR", "8BAR"};
     const wake_t *w = &P.w[ws]; const yuzu_t *z = &P.z[zs]; const dest_t *o = &P.o[os];
     fill(0, 10, 120, 37, 0);
     switch (page) {
     case PG_POND:
-        if (ln) { list(0, "ORDR", ORD[P.order % OR_COUNT]); list(1, "OCTS", num(P.octs)); break; }
+        if (ln) { list(0, "ORDR", ORD[P.order % OR_COUNT]); list(1, "OCTS", num(P.octs)); list(3, "CALM", CLM[P.calm % NCALM]); break; }
         list(0, "PLAY", HOW[P.how % H_COUNT]); dial(1, "RATE", RATE[P.rate % NRATE], P.rate * 250); list(2, "TWIN", TW[P.twin % TW_COUNT]); dial(3, "DIVE", num(P.dive), P.dive * 10); break;
     case PG_WAKE:
         if (!w->rec) { text("AN EMPTY WAKE", 3, 16, 1); text("REC, THEN SWIM", 3, 27, 2); break; }
@@ -643,10 +644,11 @@ static void move(void)                                         /* a thirtieth of
     land_step(PONDN[P.home % NPOND], dt, moving && !L.wake, playing);
     /* what floats goes with the water: the rings; the yuzu, moored, swing and come back; so does the swimmer, faster */
     lag_ += -cam_ * 0.35f - lag_ * 0.07f;
-    { int home = L.chord[0] % notes_n() == 0, rest = ld_still > 8.f && sw_[0].v < 0.25f && dive_ < 0.1f && cam_ * cam_ < 0.01f;
+    { int home = L.chord[0] % notes_n() == 0, rest = !L.flock && ld_still > 8.f && sw_[0].v < 0.25f && dive_ < 0.1f && cam_ * cam_ < 0.01f;
       if (home && lo_ <= 0) lo_left = reed_of(0) + reed_of(1) + reed_of(2) > 24;
       home_t = home ? home_t + dt : 0;
-      if (home_t > 1.f) lo_ += dt * 0.7f; else if (!home) lo_ -= dt * 1.1f;
+      flock_step(dt);
+      if (gone_t < 0.6f) lo_ -= dt * 4.f; else if (home_t > 1.f) lo_ += dt * 0.7f; else if (!home && !L.flock) lo_ -= dt * 1.1f;   /* (open while birds sit; it shuts as they are startled) */
       lo_ = lo_ < 0 ? 0 : lo_ > 1.f ? 1.f : lo_; lo_x += -cam_ * 0.3f - lo_x * 0.06f;
       if (rest) hdy_ += dt; else { if (hdy_ > 0) hdf_ = 0; hdy_ = 0; }
       if (hdf_ < 9.f) hdf_ += dt; if (hdy_ > 900.f) hdy_ = 900.f; }
@@ -659,7 +661,7 @@ static void move(void)                                         /* a thirtieth of
         if (zo[i] < -16.f) zo[i] = -16.f;
     }
     for (i = 0; i < 9; i++) if (rg[i].on) { rg[i].r += dt * 13.f; if (rg[i].r > (rg[i].v < 3 ? 8.f : rg[i].v == V_BELL ? 30.f : 24.f)) rg[i].on = 0; }
-    for (i = 0; i < 5; i++) if (hop_[i] > 0) hop_[i] -= dt * 40.f;
+    for (i = 0; i < 8; i++) if (hop_[i] > 0) hop_[i] -= dt * 40.f;
     for (i = 0; i < NYZ; i++) if (zhit[i] > 0) zhit[i] -= dt * 16.f;
     for (i = 0; i < 4; i++) { if (knob_t[i] > 0) knob_t[i] -= dt; if (mv_t[i] < 9.f) mv_t[i] += dt; }
     if (show_t > 0) show_t -= dt;
@@ -676,10 +678,10 @@ static void heard(void)                                        /* what sounded s
     while (evr != evw) {
         const ev_t *e = &evq[evr++ & 31u];
         int k = (int)(rgn % 9u);
-        if (e->v < 5) hop_[e->v] = 7;
+        if (e->v < 8) hop_[e->v] = 7;
         if (e->v == V_BELL) zhit[e->vel % NYZ] = 12;
-        if (e->v < 3 && e->vel <= 75) continue;
-        rg[k].x = sx(e->x) + (e->v == V_BELL ? zo[e->vel % NYZ] : lag_); rg[k].y = sy(e->y); rg[k].r = e->v < 3 ? 1.f : e->v == V_BELL ? 2.f : 6.f; rg[k].v = e->v; rg[k].on = 1; rgn++;
+        if ((e->v < 3 || e->v >= V_G1) && e->vel <= 75) continue;
+        rg[k].x = sx(e->x) + (e->v == V_BELL ? zo[e->vel % NYZ] : lag_); rg[k].y = sy(e->y); rg[k].r = e->v < 3 ? 1.f : e->v == V_BELL ? 2.f : 6.f; rg[k].v = e->v >= V_G1 ? (uint8_t)(e->v - V_G1) : e->v; rg[k].on = 1; rgn++;
     }
 }
 #ifdef CP_WIDE
@@ -707,6 +709,7 @@ uint32_t ui_t_len(int i) { return sc_len(i); }
 uint32_t ui_t_all(void) { return sc_at(SC_N); }
 int ui_t_now(void) { return sc_now; }
 int ui_t_page(void) { return page; }
+int ui_t_ln(void) { return ln; }
 #ifdef CP_WIDE
 void ui_point(float x, float y)                                /* the browser: point at the pond, in the picture's dots */
 {

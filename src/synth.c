@@ -8,7 +8,8 @@
 #ifndef CP_HOT
 #define CP_HOT
 #endif
-#define NVOX 10
+#define NVOX 14
+#define NVOX_0 10u                                             /* as many as there were before CALM: the rest are for its birds, so a pond without them sounds, and costs, as it did */
 /* FM: a sine turned by another. FLUTE: a sine, a little of its own overtone, breath and vibrato. REED: a sine through a sine, which
  * squares it off, a little lopsided. PLUCK: a bright start that is gone at once. In all of them TONE is how bright and RATIO which overtones. */
 typedef struct { float p, q, dp, dq, a, da, at, dat, x, dx, l, r, m, vb; uint32_t kind; } vox_t;      /* FLUTE, REED: q is the vibrato, vb how much by now */
@@ -49,8 +50,9 @@ void syn_note(int v, int midi, int vel, float pan)
     vox_t *o = &vx_[0];
     int i, k = v == V_YOU; const uint32_t kind = v == V_BELL ? SD_FM : P.snd[k] % SD_COUNT;
     float g = (float)vel / 127.f, high = (float)midi / 60.f, u, dec, bell = v == V_BELL ? 1.f : 0.f;
-    for (i = 0; i < NVOX; i++) {                               /* a free one, else the quietest */
-        vox_t *w = &vx_[(vnext_ + (uint32_t)i) % NVOX];
+    const uint32_t nv = L.flock || L.off ? NVOX : NVOX_0;
+    for (i = 0; i < (int)nv; i++) {                            /* a free one, else the quietest */
+        vox_t *w = &vx_[(vnext_ + (uint32_t)i) % nv];
         if (w->a < o->a) o = w;
     }
     vnext_++;
