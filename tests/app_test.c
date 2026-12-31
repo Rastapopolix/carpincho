@@ -38,6 +38,17 @@ static void pic_(const char *n) { char b[60]; FILE *f; sprintf(b, "build/%s.raw"
 #define BK_CHANGE() (cp_P.bpm = 60)
 #define BK_AGAIN() app_boot_state()
 #include "backup_check.h"
+#define HC_T cp_pond_t
+#define HC_GET(p) memcpy(p, &cp_P, sizeof(cp_pond_t))
+#define HC_EDIT(r) do { cp_change(0); cp_P.bpm = (uint8_t)(40 + (r) % 180); cp_P.root = (uint8_t)((r) / 7 % 12); } while (0)
+#define HC_CLEAR() (cp_un_n = cp_rd_n = cp_un_at = 0)
+#define HC_UNDO() do { hold(9); btn(0); let(9); } while (0)
+#define HC_REDO() do { hold(9); btn(2); let(9); } while (0)
+#define HC_DEPTH 8
+#define HC_TAP() do { fm1_in.buttons |= 1u << 9; fm1_in.pressed |= 1u << 9; btn(13); fm1_in.buttons &= ~(1u << 9); app_frame(fm1_ms); } while (0)
+#define HC_BPM cp_P.bpm
+#define HC_EXT(x) (cp_ext_n = (x) ? 100000u : 0u)
+#include "hist_check.h"
 int main(void)
 {
     unsigned i, lit = 0, other = 0;
@@ -114,6 +125,7 @@ int main(void)
         RT_(0xFC, 2u); audio(2000);
     }
     app_quiet(); ok("nothing written to flash without SAVE", writes == 0);
+    hist_check();
     audio(200); btn(8); cp_P.bpm = 151; btn(9); for (i = 0; i < 80; i++) app_frame(fm1_ms += 34); ok("SAVE tapped: written, in its own sector alone", writes > 1 && !outside && !memcmp(chip + 0xF9000, "CAR1", 4) && chip[0xF9FFF] == 255);
     cp_P.bpm = 60; app_boot_state(); ok("  power-on: it is back", cp_P.bpm == 151);
     { int out_ = outside; bk_checks(); ok("  all of it in its own sector", outside == out_); }

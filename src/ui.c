@@ -36,19 +36,42 @@ static void say(const char *s) { msg = s; msg_t = 1.4f; }
 /* ---- undo: whole ponds, the last eight changes; one knob's turn counts once ---- */
 #define NUNDO 8
 static pond_t undo[NUNDO] CP_POOL;
-static uint32_t un_n, un_at, un_key; static float un_t;
+static uint32_t un_n, un_at, un_key, rd_n; static float un_t;
 static void change(uint32_t key)                               /* before a change; key 0 never joins the last one */
 {
     if (key && key == un_key && un_t > 0) { un_t = 1.5f; return; }
-    undo[un_at] = P; un_at = (un_at + 1u) % NUNDO; if (un_n < NUNDO) un_n++;
+    rd_n = 0; undo[un_at] = P; un_at = (un_at + 1u) % NUNDO; if (un_n < NUNDO) un_n++;
     un_key = key; un_t = 1.5f;
 }
+/* a step taken back changes places with what there was, so the ring holds both: un_n steps to undo behind un_at, rd_n to redo from it on, till something else changes */
+static void swap_(void *a, void *b, unsigned long n) { unsigned char *x = a, *y = b; while (n--) { const unsigned char t = *x; *x++ = *y; *y++ = t; } }
 static void do_undo(void)
 {
     if (!un_n) { say("NO UNDO LEFT"); return; }
     if (L.rec) { say("RECORDING"); return; }
-    un_at = (un_at + NUNDO - 1u) % NUNDO; un_n--; un_key = 0;
-    P = undo[un_at]; say("UNDONE");
+    un_at = (un_at + NUNDO - 1u) % NUNDO; un_n--; rd_n++; un_key = 0;
+    swap_(&P, &undo[un_at], sizeof P); say("UNDONE");
+}
+static void do_redo(void)
+{
+    if (!rd_n) { say("NOTHING TO REDO"); return; }
+    if (L.rec) { say("RECORDING"); return; }
+    swap_(&P, &undo[un_at], sizeof P); un_at = (un_at + 1u) % NUNDO; un_n++; rd_n--; un_key = 0; say("REDONE");
+}
+#include "tap.c"
+static float ui_t;                                             /* seconds, by the frames: the browser's clock; the FM-1 has its own */
+#ifndef UI_MS
+#define UI_MS() (uint32_t)(ui_t * 1000.f)
+#endif
+static void tap_tempo(void)                                    /* SAVE + REC. A run of taps is one step of undo */
+{
+    static char b[8]; int v, i = 3;
+    if (run_ext()) { say("FOLLOWS A CLOCK"); return; }
+    v = tap_(UI_MS());
+    if (v) { change(0xC002u); P.bpm = (uint8_t)(v < 40 ? 40 : v > 220 ? 220 : v); }
+    b[0] = 'T'; b[1] = 'A'; b[2] = 'P';
+    if (v) { b[i++] = ' '; if (P.bpm > 99) b[i++] = (char)('0' + P.bpm / 100); b[i++] = (char)('0' + P.bpm / 10 % 10); b[i++] = (char)('0' + P.bpm % 10); }
+    b[i] = 0; say(b);
 }
 
 /* ---- the ponds: whole set-ups to start from ---- */
@@ -149,7 +172,7 @@ void ui_boot(void)
     P.ink = INK_BLUE; P.day = 0; menu_ = row_ = home_on = about_back = 0; P.mclk = P.cclk = P.cin = 0; own_boot(); fd_boot(); fd_knob = 0; for (i = 0; i < HOST_PORTS; i++) pt_.id[i] = 0; alone_ = 0; rest_ = 0;
     for (i = 0; i < 4; i++) { P.o[i].out = O_FM1; P.o[i].och = 0; P.o[i].len = i < 3 ? 6 : 2; P.o[i].vel = i < 3 ? 84 : 96; P.o[i].dev = 0; }
     ui_pond(0); msg_t = 0; i = kp_open(); scale_user(user_bits());
-    page = PG_POND; octu_ = help_ = 0; hk_ = hb_ = 0; ln = ws = zs = os = vs = 0; keys_at = 3; un_n = un_at = un_key = 0; un_t = show_t = idle_t = 0; if (i) msg_t = 0;
+    page = PG_POND; octu_ = help_ = 0; hk_ = hb_ = 0; ln = ws = zs = os = vs = 0; keys_at = 3; un_n = un_at = un_key = rd_n = 0; un_t = show_t = idle_t = 0; if (i) msg_t = 0;
     X_ = 7; Y_ = 9; dive_ = 0; tt = 0; rgn = 0; evr = evw; boot_t = 0.001f;
     for (i = 0; i < 9; i++) rg[i].on = 0;
     for (i = 0; i < NYZ; i++) zo[i] = zv[i] = 0;
@@ -244,6 +267,8 @@ void ui_btn(int b, int down)
     if (save_on) {
         save_used = 1;
         if (b == B_OCTD) { do_undo(); return; }
+        if (b == B_FX) { do_redo(); return; }
+        if (b == B_REC) { tap_tempo(); return; }
         if (b == B_HOME) { menu_ = 0; about_(0); return; }
         if (b == B_GLO) { change(0xC001u); P.day ^= 1; say(P.day ? "DAY" : "NIGHT"); return; }
         if (b == B_OCTU) { change(0xC000u); ink_step(1); say(ink_name()); return; }
@@ -597,7 +622,7 @@ static void move(void)                                         /* a thirtieth of
     if (msg_t > 0) msg_t -= dt;
     if (save_on && save_t < 9.f) save_t += dt;
     kp_frame(dt, playing);
-    if (un_t > 0) un_t -= dt;
+    ui_t += dt; if (un_t > 0) un_t -= dt;
     if (octu_ && octu_t < 9.f) octu_t += dt;
     if (home_on && (hold_t += dt) >= H_WAIT) { home_on = 0; woke(); su_hold(); }
     if (evw - evr > 32u) evr = evw - 32u;
