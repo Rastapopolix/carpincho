@@ -12,10 +12,12 @@ pre { white-space: pre-wrap; font-size: 13px; max-height: 240px; overflow: auto;
 <section><h2>A file from this computer</h2><p>A <code>.fwsc</code> you built or downloaded. The browser checks it here and sends it nowhere else.</p><p><input id="local" type="file" accept=".fwsc" aria-label="Carpincho package (.fwsc)"></p><button class="btn" id="local-go" type="button" disabled>INSTALL THIS FILE</button></section>
 <section><h2 id="backup">Back up</h2><p>What SAVE keeps, the pond, its wakes and the settings, is there once. <b>BACK UP</b> puts them in a <code>.syx</code> file here. <b>RESTORE</b> puts a file back over what is on the FM-1. The FM-1 checks the file first, and changes nothing if it isn't whole.</p>
 <button class="btn" id="bk-go" type="button">BACK UP</button><p style="margin-top:24px"><input id="bk-file" type="file" accept=".syx" aria-label="A backup of Carpincho's (.syx)"></p><button class="btn" id="rs-go" type="button" disabled>RESTORE THIS FILE</button><div class="status" id="pr-status" role="status" aria-live="polite"></div><div class="bar" id="pr-bar" hidden><i></i></div></section>
+<section><h2 id="record">Record MIDI</h2><p>What Carpincho plays, as a <code>.mid</code> file for a DAW: a track for each MIDI channel, recorded as it is played.</p><p>Press <b>ENV</b> until you have been through each voice, and set its OUT to MIDI, each on a channel of its own. Set <b>MIDI CLOCK OUT</b> to ON (hold HOME, then MIDI + CROW) so the file starts on the bar.</p><p>Press RECORD here, then <b>PLAY</b> on the FM-1. It ends when you stop, or after the bars you choose.</p><div id="midirec"></div></section>
 <section><h2>If something goes wrong</h2><ol><li>Close other apps that use MIDI: a DAW, an editor, another tab. On Windows a MIDI port has one owner at a time.</li><li>Don't unplug the FM-1 while it writes. If the install is cut off, press Install again: the FM-1 waits in update mode until it is finished.</li><li>Still stuck? Hold <b>OCT-</b> alone while you switch on. The key lights flash three times. Press Install again.</li><li>To go back: <a href="https://rastapopolix.github.io/tessera/webapp/installer/">Tessera's installer</a> or <a href="https://rastapopolix.github.io/soft-wax/install/">Soft Wax's</a>.</li></ol></section>
 <script type="module" src="../pond.js"></script>
 <script type="module">
 import { Updater, TESSERA_LOADER, STOCK_LOADER } from "./fm1ota.js";
+import { midiRecorder } from "./midirec.js";
 import { Package, productOf, logicalImage } from "./fm1pkg.js";
 import { backups } from "./backup.js";
 
@@ -124,4 +126,5 @@ $("rel-go").addEventListener("click", () => rel && flash(rel));
 
 $("local-go").addEventListener("click", () => local && flash(local));
 backups({ name: "Carpincho", id: CARPINCHO, mark: "CP", file: "carpincho-pond", what: "pond and settings", Updater, log, idle: () => !writing });
+midiRecorder({ root: $("midirec"), Updater, id: CARPINCHO, name: "Carpincho", file: "carpincho", tracks: {}, log });
 </script>
