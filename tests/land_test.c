@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * The far shore: the same places as Tessera's LANDSCAPE, and what moves it. The sums are of Tessera's own land_place and
- * land_sky (firmware/src/ui_land.c, develop 2026-12-26), compiled as they are: each shore's thing, where it stands, 120 heights. */
+ * land_sky (firmware/src/ui_land.c, develop 2026-12-31), compiled as they are: each shore's thing, where it stands, 120 heights. */
 #include "ui.c"
 #include "flash.h"
 #include <stdio.h>
@@ -13,7 +13,7 @@ static int row(int y, int c) { int x, n = 0; for (x = 0; x < 120; x++) n += fb[y
 static int sky(void) { int i, n = 0; for (i = 11 * 120; i < 30 * 120; i++) n += fb[i] != 0; return n; }
 int main(void)
 {
-    static const struct { const char *n; uint32_t sum; } G[] = {{"ESTERO", 0x3C421D0Bu}, {"NIGHT SWIM", 0x33FE552Fu}, {"LONG REEDS", 0xDEBB484Fu}, {"WINTER YUZU", 0x917A131Fu}, {"FLAT WATER", 0x4709CA94u}, {"HERON BAY", 0x10C45614u}, };
+    static const struct { const char *n; uint32_t sum; } G[] = {{"ESTERO", 0x3C421D0Bu}, {"NIGHT SWIM", 0x33FE552Fu}, {"LONG REEDS", 0xDEBB484Fu}, {"WINTER YUZU", 0x917A131Fu}, {"FLAT WATER", 0x4709CA94u}, {"HERON BAY", 0x10C45614u}, {"MOSS TEMPLE", 0xF97524C2u}, };   /* the last: all land, the Buddha */
     uint32_t i, q, h; int x, same = 1, a, b;
     for (i = 0; i < sizeof G / sizeof *G; i++) {
         land_place(G[i].n); h = 2166136261u;
