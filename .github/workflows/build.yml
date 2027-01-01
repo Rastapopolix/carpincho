@@ -60,6 +60,7 @@ jobs:
       - run: node tests/web_test.mjs
       - run: node tests/backup_test.mjs
       - run: node tests/midirec_test.mjs
+      - run: node tests/safe_test.mjs
       - uses: actions/upload-artifact@v4
         with:
           name: site
