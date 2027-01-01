@@ -23,6 +23,10 @@ static void row(int r) { int i; for (i = 0; i < 20; i++) ui_enc(K_1, -1); if (r 
 static void press(int b) { ui_btn(b, 1); ui_btn(b, 0); }
 static int in_scale(int m) { int i, r = (m - 36 - P.root - L.key + 120) % 12; const uint8_t *s = scale_(); for (i = 0; i < s[0]; i++) if (s[1 + i] == r) return 1; return 0; }
 #define row_ row_at()
+static int rd_t(float v) { return (int)(v + .5f); }
+extern int ui_t_page(void), ui_t_ln(void);
+#define ln_t() ui_t_ln()
+static void ok_midi_(int on[16][128], const char *s) { unsigned st, a, v; int n; while (sscanf(s, " %2X.%u.%u%n", &st, &a, &v, &n) == 3) { if ((st & 0xF0) == 0x90 && v) on[st & 15][a & 127] = 1; else if ((st & 0xF0) == 0x80 || (st & 0xF0) == 0x90) on[st & 15][a & 127] = 0; s += n; } }
 static void tapped(void) { int i; ui_btn(B_SAVE, 1); ui_draw(); ui_btn(B_SAVE, 0); for (i = 0; i < 4; i++) ui_draw(); }
 /* the kinds of sound: heard, about as loud as each other, never past full; the pages that choose them; a save from before them */
 static void sound_test(void)
@@ -98,6 +102,85 @@ static void swing_test(void)
     fresh(); P.root = 0; crow_here = 0; for (i = 0; i < 3; i++) P.on[i] = 0; P.how = H_CHORD; P.rate = 4; P.bpm = 60; P.o[3] = (dest_t){O_MIDI, 1, 1, 127}; run_block(32); lg[0] = 0; eng_to(3, 7); P.swing = 20; run_cmd(C_PLAY); run_block(32); { int was = run_phase(), n = 0; for (i = 0, good = 1; i < 11025 * 8 / 32; i++) { run_block(32); k = run_phase(); if (k < was - 2) { n++; good &= was > 240 && k < 12; } was = k; } ok("  the step's place runs evenly from one note to the next", good && n >= 7 && n <= 8); } run_cmd(C_PLAY); run_block(32); P.swing = 0; P.mclk = 0;
 }
 
+/* a save made before there was CALM or LATE, by the firmware of then; and what each pond plays, by one hand */
+#include "old_save.h"
+static uint32_t oh_; static void old_ev(int v, int m, int vel) { oh_ = (oh_ ^ (uint32_t)(v | m << 8 | vel << 16)) * 16777619u; }
+static uint32_t old_plays(void)
+{
+    int i, k, j; oh_ = 2166136261u;
+    for (k = 0; k < 4; k++) { eng_boot(); P.how = (uint8_t)k; P.octs = (uint8_t)(1 + (k & 1)); eng_start(); for (i = 0; i < 300; i++) { if (i % 23 == 5) eng_nudge(i % 5 - 2, i % 3 - 1); if (i % 70 == 9) eng_to(i * 7 % 22, i * 5 % 22); if (i == 40 || i == 200) eng_wake(0); eng_step(old_ev); for (j = 0; j < 20; j++) eng_run(.006f, 1, old_ev); } }
+    return oh_;
+}
+uint32_t ui_t_len(int i); int ui_t_now(void);
+static void go_(int i);
+static void old_test(void)
+{
+    static unsigned char was[4096]; int i, k; if (playing) run_cmd(C_PLAY); run_block(32);
+    memset(fl_, 255, sizeof fl_); memset(fl_, 0, 3840); memcpy(fl_, OLD_SAVE, sizeof OLD_SAVE); memcpy(was, fl_, sizeof was); eng_boot(); ui_boot();
+    ok("a save from before: its pond, and no CALM", P.home == 2 && P.swing == 14 && P.twin == TW_DEEP && !P.calm && ui_t_len(0) && ui_t_len(1) && ui_t_len(2) && !ui_t_len(3));
+    for (i = 0; i < 130; i++) ui_draw();
+    tapped(); for (i = 0; i < 90; i++) ui_draw(); memcpy(fl_ + 8, was + 8, 4); memcpy(fl_ + 4, was + 4, 4); ok("  saved again: the same bytes, but the count", !memcmp(fl_, was, 3840));
+    press(B_GLO); if (ui_t_page() != 9) press(B_GLO); P.calm = 4; for (k = 0, i = 1; k < 3; k++) { go_(k); i &= P.home == k && P.twin == k && !P.calm; } ok("  its scenes come in, and leave no CALM of the pond before", i);
+    for (k = 0, i = 1; k < 5; k++) { ui_pond(k); i &= old_plays() == OLD_PLAYS[k]; } ok("  the five ponds play what they did, note for note", i);
+    memset(fl_, 255, sizeof fl_); fresh();
+}
+/* CALM: a bird lands for each so long in one place; startled they scatter */
+static int bn_, bv_[2000], bm_[2000], bs_[2000], now_s; static void birds_(int v, int m, int vel) { (void)vel; if (bn_ < 2000) { bv_[bn_] = v; bm_[bn_] = m; bs_[bn_++] = now_s; } }
+static void stay(int n) { int i, j; for (i = 0; i < n; i++, now_s++) { eng_step(birds_); for (j = 0; j < 20; j++) eng_run(.006f, 1, birds_); } }
+static int at_step(int s) { int i, n = 0; for (i = 0; i < bn_; i++) n += bs_[i] == s; return n; }
+static void calm_test(void)
+{
+    int i, j, k, fine, n; fresh(); ui_pond(4); P.rate = 4; P.how = H_CHORD; eng_boot(); eng_to(8, 9); stay(20); eng_start(); now_s = bn_ = 0;
+    stay(100); ok("CALM off: nobody comes", !L.flock && L.near == 255);
+    P.calm = 1; eng_start(); now_s = bn_ = 0; stay(16); i = L.flock; stay(1); k = L.flock; ok("CALM a bar: the first lands after a bar", i == 1 || (!i && k == 1)); stay(16); i = L.flock; stay(16); k = L.flock; stay(64); ok("  another after each bar more, three at most", i == 2 && k == 3 && L.flock == 3);
+    n = now_s & ~1; bn_ = 0; now_s = n; if (n & 1) stay(1); bn_ = 0; stay(2); ok("  each adds a note to the chord", at_step(n) + at_step(n + 1) == 8);
+    for (i = 0, fine = 1; i < bn_; i++) for (j = 0; j < i; j++) fine &= bs_[i] != bs_[j] || bm_[i] != bm_[j]; ok("    a different one each", fine);
+    for (i = 0, fine = 1; i < 3; i++) { int in = 0; for (j = 0; j < 3; j++) in |= (L.gm[i] - L.midi[j]) % 12 == 0; fine &= in; } ok("    of the chord", fine);
+    P.on[1] = 0; stay(1); ok("  a bird that is off: the first takes its note", L.gm[0] == L.midi[1] && L.gof[0] == 1); P.on[1] = 1;
+    /* gently */
+    for (i = 0; i < 6; i++) { eng_nudge(1, 0); stay(4); } ok("  moving gently they stay on, and follow the chord", L.flock == 3 && rd_t(L.x) == 14); for (i = 0, fine = 1; i < 3; i++) { int in = 0; for (j = 0; j < 3; j++) in |= (L.gm[i] - L.midi[j]) % 12 == 0; fine &= in; } ok("    their notes with it", fine);
+    eng_nudge(0, 9); stay(3); ok("  near and far is not a fright", L.flock == 3);
+    /* suddenly */
+    for (i = 0; i < 4; i++) P.on[i] = 0; eng_nudge(-4, 0); bn_ = 0; stay(1); ok("four columns in a beat: they are off", !L.flock && L.off); stay(3); for (i = 1, fine = 1; i < bn_; i += 2) fine &= bm_[i] == bm_[i - 1] + 12; ok("  six quick notes, and then nothing", bn_ == 6 && fine && !L.off); stay(8); fine = bn_ == 6; for (i = 0; i < 4; i++) P.on[i] = 1; ok("    no more", fine);
+    stay(60); eng_nudge(2, 0); stay(1); eng_nudge(2, 0); stay(1); ok("  two and two in the same beat too", !L.flock); stay(60); n = L.flock; eng_nudge(3, 0); stay(5); eng_nudge(-3, 0); stay(5); ok("  three is not", n == 3 && L.flock == 3);
+    P.calm = 0; bn_ = 0; stay(1); ok("  CALM off: they go, with no fright", !L.flock && !L.off); P.calm = 1;
+    /* every PLAY, and every one of them at the full: the notes come, and in range */
+    for (k = 0, fine = 1; k < H_COUNT; k++) for (j = 1; j < 3; j++) { int got[8] = {0}; P.how = (uint8_t)k; P.octs = (uint8_t)j; P.order = (uint8_t)(k + j); eng_start(); stay(70); bn_ = 0; stay(48); for (i = 0; i < bn_; i++) { fine &= bm_[i] >= 24 && bm_[i] <= 120; for (n = 0; n < 3; n++) got[n] |= bm_[i] % 12 == L.gm[n] % 12 && bm_[i] >= L.gm[n]; } fine &= got[0] && got[1] && got[2]; } ok("CHORD, SPILL, LINE and ROAM: all three are heard", fine);
+    P.how = H_CHORD; P.octs = 1; P.o[0].out = O_CROW; P.o[1].out = O_CROW; P.o[2].out = O_CROW; eng_start(); stay(60); bn_ = 0; stay(2); ok("  on crow, one voice an output: the chord is the three's own", bn_ == 5); for (i = 0; i < 3; i++) P.o[i].out = O_FM1;
+    /* MIDI: every note that begins ends, over a fright, a stop in the middle of it, a scene and CALM turned off */
+    { static int on[16][128]; int c, hung = 0, began = 0; fresh(); ui_pond(4); for (i = 0; i < 4; i++) P.o[i] = (dest_t){O_MIDI, (uint8_t)(1 + i / 2), 9, 90, 0}; P.rate = 4; P.calm = 1; P.bpm = 200; memset(on, 0, sizeof on); lg[0] = 0; run_cmd(C_TO | 8u << 6 | 9u);
+      for (k = 0; k < 6; k++) { run_cmd(C_PLAY); for (i = 0; i < 14; i++) { ms(400); ok_midi_(on, lg); lg[0] = 0; } run_cmd(C_NUDGE | (uint32_t)(32 + (k & 1 ? -9 : 9)) << 6 | 32u); ms(k == 2 ? 60 : 700); if (k == 4) P.calm = 0; if (k == 3) eng_scene(0, 0); began |= L.flock == 0; run_cmd(C_PLAY); ms(1500); ok_midi_(on, lg); lg[0] = 0; }
+      for (c = 0; c < 16; c++) for (i = 0; i < 128; i++) hung += on[c][i] != 0; ok("MIDI: no note hangs over a fright, a stop in it, or a scene", !hung && began); }
+    { int jf[7] = {0}, hung = 0, struck = 0, a; float vo, l; const char *q; fresh(); ui_pond(4); crow_here = 1; for (i = 0; i < 4; i++) P.o[i] = (dest_t){O_JF, 0, 9, 90, 0}; P.rate = 4; P.calm = 1; P.bpm = 200; run_cmd(C_TO | 8u << 6 | 9u); ms(100); crow();
+      for (k = 0; k < 3; k++) { run_cmd(C_PLAY); for (j = 0; j < 640; j++) { if (j == 560) run_cmd(C_NUDGE | (uint32_t)(32 + (k & 1 ? -9 : 9)) << 6 | 32u); if (j == 562 + 30 * k) run_cmd(C_PLAY); ms(10); crow(); for (q = lg; (q = strstr(q, "ii.jf.play_voice(")) != 0; q += 5) if (sscanf(q, "ii.jf.play_voice(%d,%f,%f)", &a, &vo, &l) == 3 && a > 0 && a < 7) { jf[a] = l > 0; struck += l > 0; } } }
+      for (i = 1; i < 7; i++) hung += jf[i]; ok("  Just Friends: every voice let go", !hung && struck > 60); crow_here = 0; }
+    fresh();
+    /* the panel: LINE's KNOB 4, kept, and in a scene */
+    for (i = 0; i < 130; i++) ui_draw(); press(B_HOME); if (!ln_t()) press(B_HOME); k = P.octs; ui_enc(K_3, 2); fine = !P.calm; ui_enc(K_4, 9); ui_draw(); ok("KNOB 4 on LINE: CALM", fine && P.calm == NCALM - 1 && P.octs == k); ui_enc(K_4, -2);
+    tapped(); for (i = 0; i < 90; i++) ui_draw(); memset(&P, 0, sizeof P); ui_boot(); ok("  kept", P.calm == 2); for (i = 0; i < 130; i++) ui_draw(); press(B_GLO); if (ui_t_page() != 9) press(B_GLO); ui_btn(B_SAVE, 1); ui_key(0, 1); ui_key(0, 0); ui_btn(B_SAVE, 0); P.calm = 0; go_(0); ok("  and in a scene", P.calm == 2);
+    memset(fl_, 255, sizeof fl_); fresh();
+}
+/* TWIN on LATE: the chords are those of a bar ago, by hand and by a wake */
+static int cols_[400][3], cn_; static void walk_(int n, int by) { int i, j; for (i = 0; i < n; i++) { if (by && i % 5 == 3) eng_to((i * 7 + 3) % 22, (i * 3) % 22); eng_step(birds_); for (j = 0; j < 3; j++) cols_[cn_][j] = L.chord[j]; cn_++; for (j = 0; j < 20; j++) eng_run(.006f, 1, birds_); } }
+static int melody(int *m) { int i, n = 0; for (i = 0; i < bn_; i++) if (bv_[i] == V_YOU) m[n++] = bm_[i]; return n; }
+static void late_test(void)
+{
+    static int off[400][3], m0[400], m1[400]; int i, j, k, fine, n0, n1, w;
+    for (w = 0; w < 3; w++) {                                  /* by hand; by a wake; by one that drifts */
+        fresh(); ui_pond(0); P.how = H_CHORD; P.rate = 4; for (i = 0; i < NYZ; i++) P.z[i].on = 0; P.w[0].drift = w == 2 ? 7 : 4; eng_boot(); eng_start(); if (w) eng_wake(0); cn_ = bn_ = 0; walk_(120, !w); memcpy(off, cols_, sizeof off); n0 = melody(m0);
+        P.twin = TW_LATE; eng_boot(); eng_start(); if (w) eng_wake(0); cn_ = bn_ = 0; walk_(120, !w); n1 = melody(m1);
+        for (i = 16, fine = 1; i < 120; i++) for (j = 0; j < 3; j++) fine &= cols_[i][j] == off[i - 16][j]; for (i = k = 0; i < 100; i++) k += off[i][0] != off[i + 1][0];
+        ok(w == 0 ? "TWIN on LATE: each chord is the one you were at a bar ago" : w == 1 ? "  behind a wake too" : "  and one that drifts", fine && k > 9);
+        ok("    your melody is your own", n0 == n1 && n0 == 120 && !memcmp(m0, m1, 120 * sizeof *m0));
+    }
+    fresh(); ui_pond(4); P.how = H_CHORD; P.twin = TW_LATE; eng_boot(); eng_start(); cn_ = 0; walk_(16, 1); for (i = 1, fine = 1; i < 16; i++) fine &= cols_[i][0] == cols_[0][0]; ok("  for the first bar it waits where PLAY was", fine);
+    eng_to(18, 4); walk_(30, 0); ok("  then it is where you are", rd_t(L.wx) == 18 && rd_t(L.wy) == 4);
+    P.twin = TW_OFF; eng_to(2, 4); walk_(20, 0); eng_to(12, 4); walk_(8, 0); P.twin = TW_LATE; cn_ = 0; walk_(1, 0); ok("  turned on as you go: your path is there already", cols_[0][0] == 2);
+    mv[MV_TWIN] = 1; cn_ = 0; walk_(1, 0); ok("  its key held: no twin", cols_[0][0] == 12); mv[MV_TWIN] = 0; mv[MV_HOLD] = 1; cn_ = 0; walk_(20, 0); ok("  HOLD keeps its chord", cols_[19][0] == 2); mv[MV_HOLD] = 0;
+    for (i = 0; i < 40; i++) eng_run(.03f, 0, birds_); bn_ = 0; eng_to(6, 9); for (i = 0; i < 100; i++) eng_run(.006f, 0, birds_); ok("  stopped: with you, and you hear where you are", bn_ >= 4 && L.chord[0] == 6);
+    for (i = 0; i < 130; i++) ui_draw(); if (ui_t_ln() || ui_t_page()) { press(B_HOME); if (ui_t_ln()) press(B_HOME); } P.twin = 0; ui_enc(K_3, 3); ui_draw(); ok("  KNOB 3 on POND, after DEEP", P.twin == TW_LATE);
+    tapped(); for (i = 0; i < 90; i++) ui_draw(); memset(&P, 0, sizeof P); ui_boot(); ok("  kept", P.twin == TW_LATE); memset(fl_, 255, sizeof fl_); fresh();
+}
 /* SCENES: kept with SAVE + a white key, brought in by the key, on the bar */
 uint32_t ui_t_len(int i), ui_t_all(void); int ui_t_now(void), ui_t_page(void);
 static const int WK_[8] = {0, 2, 4, 6, 7, 9, 11, 12};
@@ -274,7 +357,7 @@ int main(void)
     /* anything at all */
     fuzz = 1; srand(1); { float pk = 0; int nan = 0, off = 0; crow_here = 1;
       for (i = 0; i < 400000; i++) {
-        int r = rand() % 20; if (i % 97 == 0) { ui_btn(B_HOME, 1); for (k = 0; k < 13; k++) ui_draw(); } if (r < 8) ui_key(rand() % 28 - 1, rand() & 1); else if (r < 13) ui_btn(rand() % 15, rand() & 1); else ui_enc(rand() % 8, rand() % 61 - 30);
+        int r = rand() % 20; if (i % 97 == 0) { ui_btn(B_HOME, 1); for (k = 0; k < 13; k++) ui_draw(); } { const int q = rand(), w = rand(); if (r < 8) ui_key(w % 28 - 1, q & 1); else if (r < 13) ui_btn(w % 15, q & 1); else ui_enc(w % 8, q % 61 - 30); }   /* (drawn one by one: a call's arguments may be worked out in any order, and gcc and clang differ) */
         if (i % 7 == 0) crow_here = rand() % 9 > 0;
         if (i % 50 == 0) run_pulse_in(i);
         if (i % 3 == 0) run_block(32 * (1 + rand() % 200));
@@ -284,8 +367,11 @@ int main(void)
         if (L.tx < 0 || L.tx > 21 || L.ty < 0 || L.ty > 21 || L.wake > 3 || L.rec > 3 || P.bpm < 40 || P.bpm > 220) { puts("FAIL out of the pond"); return 1; }
       }
       ok("400000 random moves: the sound stays whole", !nan && pk > .05f); ok("  and the picture", !off); printf("     peak %.2f, pond_t %zu B\n", pk, sizeof(pond_t)); }
+    for (i = 0; i < B_COUNT; i++) ui_btn(i, 0);
+    for (i = 0; i < 27; i++) ui_key(i, 0);
+    if (L.rec) press(B_REC);                                   /* (hands off: one left on OCT+ or SAVE makes EDIT mean something else) */
     sound_test();
-    kept_test(); scene_test();
+    kept_test(); old_test(); calm_test(); late_test(); scene_test();
     /* another host's rate (Andamento: 48 kHz): a step's length in ms the same */
     swing_test();
     run_boot(48000); P.bpm = 60; run_block(32); ok("48 kHz: a 16th at 60 BPM is still 250 ms", out_step_ms() == 250u);

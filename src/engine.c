@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * The pond: where it swims, the chord and the melody there, wakes and yuzu. Only the audio calls in here. */
 #include "carpincho.h"
+#include "out.h"
 #ifndef CP_POOL
 #define CP_POOL
 #endif
@@ -11,7 +12,7 @@ pond_t P CP_POOL;
 volatile live_t L;
 volatile uint8_t mv[MV_COUNT];
 ev_t evq[32]; volatile uint32_t evw;
-const uint8_t RATE16[NRATE] = {8, 4, 3, 2, 1};
+const uint8_t RATE16[NRATE] = {8, 4, 3, 2, 1}, CALM16[NCALM] = {0, 16, 32, 64, 128};
 /* [0]: how many. Tessera's twelve-note scales (its scales.h); a pond keeps the number, so a new one goes at the end. ui.c has their names and order */
 const uint8_t SCALE[NSCALE][13] = {
     {7, 0, 2, 3, 5, 7, 8, 10}, {7, 0, 2, 3, 5, 7, 9, 10}, {7, 0, 2, 4, 5, 7, 9, 11}, {5, 0, 3, 5, 7, 10},
@@ -31,6 +32,7 @@ static const uint8_t STACK[NSTACK][3] = {{0, 2, 4}, {0, 3, 6}, {0, 4, 8}, {0, 4,
 static uint32_t s16, seed;
 static int px_, py_, hx_, spill_, was_hold, turn_at_;
 static float ox_, oy_;                                         /* how far your hand has moved a wake */
+static int spn_;                                               /* SPILL: how many turns this one has */
 static uint32_t wat, wround; static uint8_t inside[NYZ], led[3];
 
 static uint32_t rnd_(uint32_t n) { seed ^= seed << 13; seed ^= seed >> 17; seed ^= seed << 5; return (seed >> 8) % n; }
@@ -45,11 +47,23 @@ int note_midi(int d)
 }
 static int twin_(void) { return mv[MV_TWIN] ? (P.twin ? TW_OFF : TW_SIDE) : P.twin; }
 static int how_(void) { return mv[MV_SPILL] ? H_SPILL : P.how; }
-/* the chord's column: yours, or the twin's when it swims at your SIDE; HOLD keeps the one it was pressed on */
+/* LATE: the twin goes where you went, LATE_ 16ths behind: a canon. What is kept a 16th is the column the chord came from, so its chord is yours of a bar
+ * ago to the note, and where you were bound for, so it swims there as you did. Always kept, so it has a path as soon as it is asked for */
+#define LATE_ 16u
+static struct { uint8_t c, x, y; } lp_[LATE_]; static uint32_t lp_at; static uint8_t late_c, late_x, late_y;
+static void late_here(void) { uint32_t i; for (i = 0; i < LATE_; i++) { lp_[i].c = late_c = (uint8_t)rd_(L.x); lp_[i].x = (uint8_t)rd_(L.tx); lp_[i].y = (uint8_t)rd_(L.ty); } late_x = lp_[0].x; late_y = lp_[0].y; L.wx = L.x; L.wy = L.y; }   /* no path yet: with you */
+static void late_step(void)
+{
+    const uint32_t i = lp_at++ % LATE_;
+    late_c = lp_[i].c; late_x = lp_[i].x; late_y = lp_[i].y;
+    lp_[i].c = (uint8_t)rd_(L.x); lp_[i].x = (uint8_t)rd_(L.tx); lp_[i].y = (uint8_t)rd_(L.ty);
+}
+/* the chord's column: yours, or the twin's when it swims at your SIDE, or LATE; HOLD keeps the one it was pressed on */
 static int col_(void)
 {
     int c = rd_(L.x);
     if (twin_() == TW_SIDE) c = DEG - 1 - c;
+    if (twin_() == TW_LATE) c = late_c;
     if (mv[MV_HOLD]) { if (!was_hold) { was_hold = 1; hx_ = c; } return hx_; }
     was_hold = 0;
     return c;
@@ -79,12 +93,29 @@ static void lead_(void)
     }
     for (i = 0; i < 3; i++) led[i] = L.midi[i];
 }
+/* CALM: what each bird that comes would sing: the note of one of the three that is off, else an octave of one, never a note that sounds already */
+static void perch(void)
+{
+    static const int8_t UP[4] = {0, 12, -12, 24};
+    int n = 0, k, i, j, m;
+    for (k = 0; k < 4; k++) for (i = 0; i < 3 && n < 3; i++) {
+        m = L.midi[i] + UP[k];
+        if ((!k && P.on[i]) || m < 36 || m > 96) continue;
+        for (j = 0; j < 4 && !(P.on[j] && L.midi[j] == m); j++) {}
+        if (j < 4) continue;
+        for (j = 0; j < n && L.gm[j] != m; j++) {}
+        if (j < n) continue;
+        L.gm[n] = (uint8_t)m; L.gof[n++] = (uint8_t)i;
+    }
+    while (n < 3) L.gm[n++] = 0;
+}
 static void look(void)                                         /* the chord and the melody where it is now */
 {
     int i, c = col_();
     for (i = 0; i < 3; i++) L.chord[i] = (uint8_t)(c + STACK[P.stack % NSTACK][i]);
     lead_();
     L.midi[V_YOU] = (uint8_t)note_midi(mel_());
+    perch();
 }
 static void ring_(int v, int vel, float x, float y)
 {
@@ -99,13 +130,22 @@ static void hit_up(int v, int lvl, int up, note_fn out)        /* lvl: 0..100 of
     else ring_(v, lvl, L.x, L.y);
     out(v, L.midi[v] + up, P.o[v].vel * lvl / 100 < 1 ? 1 : P.o[v].vel * lvl / 100);
 }
+/* one of those: where the bird it sits with plays, by that one's VEL. chord: at the same moment as that bird, whose output on crow has one voice, so there it is silent */
+static void sing(int g, int lvl, int up, int chord, note_fn out)
+{
+    const int i = L.gof[g] % 3;
+    if (!L.gm[g] || (chord && P.on[i] && P.o[i].out == O_CROW)) return;
+    { int d = L.chord[i]; while (d > DEG - 1) d -= scale_()[0]; ring_(V_G1 + g, lvl, (float)d, L.y); }
+    out(i, L.gm[g] + up, P.o[i].vel * lvl / 100 < 1 ? 1 : P.o[i].vel * lvl / 100);
+}
 static void hit(int v, int lvl, note_fn out) { hit_up(v, lvl, 0, out); }
 /* LINE: the chord's three and yours one at a time, for as long as it stays. k: the turn. By pitch, both octaves together;
  * a voice sent off leaves its gap */
 static void line_hit(uint32_t k, note_fn out)
 {
-    uint8_t at[8]; int i, j, n = P.octs > 1 ? 8 : 4, o = P.order % OR_COUNT;
-#define PITCH_(a) (L.midi[(a) & 3] + ((a) >> 2) * 12)
+    const int w = 4 + L.flock;                                 /* (the birds that came sing after yours) */
+    uint8_t at[14]; int i, j, n = P.octs > 1 ? 2 * w : w, o = P.order % OR_COUNT;
+#define PITCH_(a) (((a) % w < 4 ? L.midi[(a) % w] : L.gm[(a) % w - 4]) + (a) / w * 12)
     for (i = 0; i < n; i++) {
         for (j = i; o != OR_BIRDS && j > 0 && PITCH_(at[j - 1]) > PITCH_(i); j--) at[j] = at[j - 1];
         at[j] = (uint8_t)i;
@@ -117,8 +157,38 @@ static void line_hit(uint32_t k, note_fn out)
     default: i = (int)(k % (uint32_t)n);
     }
     turn_at_ = i; j = at[i];
-    hit_up(j & 3, (j & 3) < 3 ? 80 : 100, (j >> 2) * 12, out);
+    if (j % w > 3) sing(j % w - 4, 70, j / w * 12, 0, out); else hit_up(j % w, j % w < 3 ? 80 : 100, j / w * 12, out);
 #undef PITCH_
+}
+/* CALM. Stay in one place, by where you steer it, and a bird comes after CALM, another after as long again, three at most. Go gently and they stay on.
+ * FAR_ columns or more within a beat, and they are off: two quick notes each, one after another, by the clock and not the step */
+#define FAR_ 4                                                 /* (to tune by ear) */
+#define BURST_S 0.055f
+static uint8_t hx4[4], hy_, bq_m[6], bq_v[6], bq_n, bq_at; static uint32_t calm_; static float bq_t;
+static void calm_none(void) { int i; L.flock = 0; L.near = 255; calm_ = 0; bq_n = bq_at = 0; L.off = 0; for (i = 0; i < 4; i++) hx4[i] = (uint8_t)rd_(L.tx); hy_ = (uint8_t)rd_(L.ty); }
+static void calm_step(void)
+{
+    const int x = rd_(L.tx), y = rd_(L.ty), want = CALM16[P.calm % NCALM]; int i, far = 0, still = x == hx4[0] && y == hy_;
+    for (i = 0; i < 4; i++) far |= abs_(x - hx4[i]) >= FAR_;
+    for (i = 3; i > 0; i--) hx4[i] = hx4[i - 1];
+    hx4[0] = (uint8_t)x; hy_ = (uint8_t)y; L.near = 255;
+    if (!want) { L.flock = 0; calm_ = 0; return; }           /* (a burst begun goes on to its end) */
+    if (far && L.flock) {
+        bq_n = bq_at = 0; bq_t = 0;
+        for (i = 0; i < L.flock; i++) if (L.gm[i]) { bq_v[bq_n] = bq_v[bq_n + 1] = L.gof[i]; bq_m[bq_n] = L.gm[i]; bq_m[bq_n + 1] = (uint8_t)(L.gm[i] + 12); bq_n += 2; }
+        L.flock = 0; L.off = bq_n > 0;
+    }
+    if (!still || far) { calm_ = 0; return; }
+    if (L.flock >= 3) return;
+    if (++calm_ >= (uint32_t)want) { L.flock++; calm_ = 0; }
+    if (L.flock < 3) L.near = (uint8_t)((uint32_t)want - calm_);
+}
+static void calm_burst(float dt, note_fn out)
+{
+    if (bq_at >= bq_n || (bq_t -= dt) > 0) return;
+    { const int i = bq_v[bq_at] % 3, v = P.o[i].vel * 90 / 100; ring_(V_G1 + bq_at / 2, 100, L.x, L.y); out(i, bq_m[bq_at], v < 1 ? 1 : v); }
+    if (++bq_at >= bq_n) L.off = 0;
+    bq_t += BURST_S;
 }
 void eng_boot(void)
 {
@@ -128,13 +198,13 @@ void eng_boot(void)
     led[0] = 57; led[1] = 60; led[2] = 64;
     for (i = 0; i < MV_COUNT; i++) mv[i] = 0;
     for (i = 0; i < NYZ; i++) { inside[i] = 0; L.zx[i] = -1; }
-    look();
+    calm_none(); late_here(); look();
 }
-void eng_start(void) { s16 = wat = wround = 0; spill_ = 0; L.key = 0; }
+void eng_start(void) { s16 = wat = wround = 0; spill_ = 0; L.key = 0; calm_none(); late_here(); }
 void eng_scene(uint32_t moves, int wake)
 {
     int i;
-    s16 = wat = wround = 0; spill_ = 0; L.key = 0; was_hold = 0; ox_ = oy_ = 0;
+    s16 = wat = wround = 0; spill_ = 0; L.key = 0; was_hold = 0; ox_ = oy_ = 0; calm_none();
     L.wake = (uint8_t)(wake >= 1 && wake <= NWK && P.w[wake - 1].rec ? wake : 0);
     for (i = 0; i < MV_COUNT; i++) mv[i] = moves >> i & 1u;
     for (i = 0; i < NYZ; i++) { inside[i] = 0; L.zx[i] = -1; }
@@ -210,16 +280,16 @@ void eng_step(note_fn out)
         if (w->rec >= WMAX) eng_rec(0);
     } else if (L.wake) swim_wake();
     for (i = 0; i < NYZ; i++) if (P.z[i].on && P.z[i].goes && L.zx[i] >= 0) { L.zx[i] += 0.0625f; if (L.zx[i] > DEG - 1) L.zx[i] = 0; }
-    look();
-    moved = rd_(L.x) != px_; px_ = rd_(L.x); py_ = rd_(L.y);
+    calm_step(); i = late_c; late_step(); look();
+    moved = twin_() == TW_LATE ? late_c != i : rd_(L.x) != px_; px_ = rd_(L.x); py_ = rd_(L.y);
     switch (how_()) {
     case H_CHORD:
-        if (q && (s % (r * 2u) == 0 || moved)) for (i = 0; i < 3; i++) hit(i, 80, out);
+        if (q && (s % (r * 2u) == 0 || moved)) { for (i = 0; i < 3; i++) hit(i, 80, out); for (i = 0; i < L.flock; i++) sing(i, 70, 0, 1, out); }
         if (q) hit(V_YOU, 100, out);
         break;
     case H_SPILL:
-        if (s % (r * 4u) == 0) spill_ = 3;
-        if (spill_ > 0) { i = 3 - spill_--; hit(i, 80, out); }
+        if (s % (r * 4u) == 0) spill_ = spn_ = L.flock ? 4 : 3;
+        if (spill_ > 0) { i = spn_ - spill_--; if (i < 3) hit(i, 80, out); else for (i = 0; i < L.flock; i++) sing(i, 70, 0, 0, out); }
         if (q) hit(V_YOU, 100, out);
         break;
     case H_LINE:
@@ -227,9 +297,9 @@ void eng_step(note_fn out)
         break;
     default:
         if (q) {
-            i = (int)rnd_(5);
+            i = (int)rnd_(5u + L.flock);
             if (i == 3) L.midi[V_YOU] = (uint8_t)note_midi(mel_() + (int)rnd_(3));
-            if (i < 4) hit(i, i < 3 ? 70 : 100, out);
+            if (i < 4) hit(i, i < 3 ? 70 : 100, out); else if (i > 4) sing(i - 5, 70, 0, 0, out);
         }
     }
     yuzus(out);
@@ -239,7 +309,9 @@ void eng_run(float dt, int playing, note_fn out)
     float k = dt * 6.2f, dx = L.tx - L.x, dy = L.ty - L.y;
     if (k > 1.f) k = 1.f;
     L.x += dx * k; L.y += dy * k;
-    if (playing) return;
+    if (!playing) late_here(); else { L.wx += ((float)late_x - L.wx) * k; L.wy += ((float)late_y - L.wy) * k; }
+    if (playing) { calm_burst(dt, out); return; }
+    if (L.flock || bq_n || calm_) calm_none();                 /* (stopped: they are gone, without a sound) */
     if (dx * dx < 0.16f && dy * dy < 0.16f) {                  /* stopped: heard where it arrives */
         int x = rd_(L.x), y = rd_(L.y), m = x != px_, i;
         if (!m && y == py_) return;

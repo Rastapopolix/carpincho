@@ -18,8 +18,9 @@ static const struct { uint8_t at, lo, hi; } SCSET[] = {
     {AT(root), 0, 11}, {AT(scale), 0, NSCALES - 1}, {AT(home), 0, NPOND - 1}, {AT(stack), 0, NSTACK - 1}, {AT(lead), 0, 1}, {AT(how), 0, H_COUNT - 1}, {AT(rate), 0, NRATE - 1}, {AT(twin), 0, TW_COUNT - 1}, {AT(dive), 0, 100},
     {AT(order), 0, OR_COUNT - 1}, {AT(octs), 1, 2}, {AT(on), 0, 1}, {AT(on) + 1, 0, 1}, {AT(on) + 2, 0, 1}, {AT(on) + 3, 0, 1}, {AT(echo), 0, 100}, {AT(time), 0, NTIME - 1}, {AT(fdbk), 0, 100}, {AT(rvrb), 0, 100},
     {AT(tone), 0, 100}, {AT(tone) + 1, 0, 100}, {AT(ratio), 0, NRATIO - 1}, {AT(ratio) + 1, 0, NRATIO - 1}, {AT(atk), 0, 100}, {AT(atk) + 1, 0, 100}, {AT(dec), 0, 100}, {AT(dec) + 1, 0, 100}, {AT(snd), 0, SD_COUNT - 1}, {AT(snd) + 1, 0, SD_COUNT - 1},
-    {AT(swing), 0, 25}, {AT(o[0].len), 1, 64}, {AT(o[1].len), 1, 64}, {AT(o[2].len), 1, 64}, {AT(o[3].len), 1, 64}, {AT(o[0].vel), 4, 124}, {AT(o[1].vel), 4, 124}, {AT(o[2].vel), 4, 124}, {AT(o[3].vel), 4, 124}};
+    {AT(swing), 0, 25}, {AT(o[0].len), 1, 64}, {AT(o[1].len), 1, 64}, {AT(o[2].len), 1, 64}, {AT(o[3].len), 1, 64}, {AT(o[0].vel), 4, 124}, {AT(o[1].vel), 4, 124}, {AT(o[2].vel), 4, 124}, {AT(o[3].vel), 4, 124}, {AT(calm), 0, NCALM - 1}};
 #define NSCSET (sizeof SCSET / sizeof *SCSET)
+#define NSCSET_0 38u                                           /* with none of what came after, a scene is as long as it was before there was any */
 typedef char sc_fits[__builtin_offsetof(pond_t, z) <= 256u ? 1 : -1];
 static uint32_t sc_len(int i) { return (uint32_t)sc_im[8 + 2 * i] | (uint32_t)sc_im[9 + 2 * i] << 8; }
 static uint32_t sc_at(int i) { uint32_t a = SC_DATA; while (i--) a += sc_len(i); return a; }
@@ -58,7 +59,7 @@ static void swim_get(wake_t *w, int raw)
 static uint32_t sc_pack(const pond_t *p, uint32_t moves, uint32_t wake)   /* into sc_rec: its length */
 {
     const uint8_t *b = (const uint8_t *)p; uint8_t *d = sc_rec; uint32_t n = 0, i, k, c;
-    d[n++] = (uint8_t)NSCSET; for (i = 0; i < NSCSET; i++) d[n++] = b[SCSET[i].at];
+    { const uint32_t set = p->calm ? NSCSET : NSCSET_0; d[n++] = (uint8_t)set; for (i = 0; i < set; i++) d[n++] = b[SCSET[i].at]; }
     d[n++] = (uint8_t)((moves & 15u) | wake << 4);
     for (i = c = 0; i < NYZ; i++) c += p->z[i].on != 0;
     d[n++] = (uint8_t)c;
@@ -79,6 +80,7 @@ static int sc_unpack(int s, pond_t *p, uint8_t *moves, uint8_t *wake)   /* over 
     const uint8_t *d = sc_im + sc_at(s), *e = d + sc_len(s); uint32_t i, k, n;
     if (d >= e) return 0;
     n = *d++; if (n > (uint32_t)(e - d)) return 0;
+    p->calm = 0;                                               /* (a scene from before it has none, whatever plays now) */
     for (i = 0; i < n && i < NSCSET; i++) ((uint8_t *)p)[SCSET[i].at] = (uint8_t)lim(d[i], SCSET[i].lo, SCSET[i].hi);
     d += n; if (e - d < 2) return 0;
     *moves = d[0] & 15u; *wake = (uint8_t)((d[0] >> 4 & 7u) <= NWK ? d[0] >> 4 & 7u : 0); n = d[1]; d += 2;
