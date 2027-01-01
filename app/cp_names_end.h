@@ -502,6 +502,7 @@
 #undef inside
 #undef inv
 #undef jf_at
+#undef jf_rest
 #undef key_
 #undef key_card
 #undef keys_at

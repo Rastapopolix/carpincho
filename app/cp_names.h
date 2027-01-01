@@ -445,6 +445,7 @@
 #define inside cp_inside
 #define inv cp_inv
 #define jf_at cp_jf_at
+#define jf_rest cp_jf_rest
 #define key_ cp_key_
 #define key_card cp_key_card
 #define keys_at cp_keys_at
