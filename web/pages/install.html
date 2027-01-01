@@ -12,6 +12,7 @@ pre { white-space: pre-wrap; font-size: 13px; max-height: 240px; overflow: auto;
 <section><h2>A file from this computer</h2><p>A <code>.fwsc</code> you built or downloaded. The browser checks it here and sends it nowhere else.</p><p><input id="local" type="file" accept=".fwsc" aria-label="Carpincho package (.fwsc)"></p><button class="btn" id="local-go" type="button" disabled>INSTALL THIS FILE</button></section>
 <section><h2 id="backup">Back up</h2><p>What SAVE keeps, the pond, its wakes, the scenes and the settings, is there once. <b>BACK UP</b> puts them in a <code>.syx</code> file here. <b>RESTORE</b> puts a file back over what is on the FM-1. The FM-1 checks the file first, and changes nothing if it isn't whole.</p>
 <button class="btn" id="bk-go" type="button">BACK UP</button><p style="margin-top:24px"><input id="bk-file" type="file" accept=".syx" aria-label="A backup of Carpincho's (.syx)"></p><button class="btn" id="rs-go" type="button" disabled>RESTORE THIS FILE</button><div class="status" id="pr-status" role="status" aria-live="polite"></div><div class="bar" id="pr-bar" hidden><i></i></div></section>
+<section><h2 id="saves">Kept saves</h2><p>Before it installs, this page reads what is saved on the FM-1, whichever of these firmwares is on it, and keeps it. After an install it offers to put Carpincho's own back. It asks first.</p><div id="kept"></div></section>
 <section><h2 id="record">Record MIDI</h2><p>What Carpincho plays, as a <code>.mid</code> file for a DAW: a track for each MIDI channel, recorded as it is played.</p><p>Press <b>ENV</b> until you have been through each voice, and set its OUT to MIDI, each on a channel of its own. Set <b>MIDI CLOCK OUT</b> to ON (hold HOME, then MIDI + CROW) so the file starts on the bar.</p><p>Press RECORD here, then <b>PLAY</b> on the FM-1. It ends when you stop, or after the bars you choose.</p><div id="midirec"></div></section>
 <section><h2>If something goes wrong</h2><ol><li>Close other apps that use MIDI: a DAW, an editor, another tab. On Windows a MIDI port has one owner at a time.</li><li>Don't unplug the FM-1 while it writes. If the install is cut off, press Install again: the FM-1 waits in update mode until it is finished.</li><li>Still stuck? Hold <b>OCT-</b> alone while you switch on. The key lights flash three times. Press Install again.</li><li>To go back: <a href="https://rastapopolix.github.io/tessera/webapp/installer/">Tessera's installer</a> or <a href="https://rastapopolix.github.io/soft-wax/install/">Soft Wax's</a>.</li></ol></section>
 <script type="module" src="../pond.js"></script>
@@ -19,6 +20,7 @@ pre { white-space: pre-wrap; font-size: 13px; max-height: 240px; overflow: auto;
 import { Updater, TESSERA_LOADER, STOCK_LOADER } from "./fm1ota.js";
 import { midiRecorder } from "./midirec.js";
 import { Package, productOf, logicalImage } from "./fm1pkg.js";
+import { safeInstall } from "./safe.js";
 import { backups } from "./backup.js";
 
 const CARPINCHO = "FM-1_227";
@@ -88,6 +90,9 @@ const refuse = (id) => say(id === STOCK_LOADER
   ? "The FM-1 waits in the official firmware's update mode, which only takes M-VAVE's FM-1.fwsc. Nothing was sent. Use Tessera's installer to finish that first."
   : `The FM-1 waits in an update mode this file can't use (${id}). Nothing was sent.`);
 
+/* what SAVE keeps, looked after over an install: read before, offered back after (safe.js, the same in all six) */
+const safe = safeInstall({ id: CARPINCHO, root: $("kept"), at: $("status"), Updater, log, idle: () => !writing });
+
 async function flash(image) {
   if (writing) return;
   if (!navigator.requestMIDIAccess) { say("This browser has no Web MIDI. Use Chrome or Edge."); return; }
@@ -108,6 +113,7 @@ async function flash(image) {
   try {
     const up = new Updater(midi, log);
     const ota = await up.find((id) => /^ota-/i.test(id.model));
+    if (!(await safe.before(up, ota))) { if (ota) ota.link.close(); bar(null); lock(false); return; }
     if (ota) {
       ota.link.close();
       if (ota.id.text !== TESSERA_LOADER) refuse(ota.id.text);
@@ -120,6 +126,7 @@ async function flash(image) {
     log(String(e && e.stack || e));
   }
   if (!done) { bar(null); cut(at, true); }
+  if (done) await safe.after(); else safe.stopped();
   lock(false);
 }
 $("rel-go").addEventListener("click", () => rel && flash(rel));
