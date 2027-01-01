@@ -61,6 +61,8 @@ footer .by { display: flex; flex-wrap: wrap; gap: 24px; } footer .by img { width
 :root.day img[src$="/screen-out.png"] { content: url("img/screen-out-day.png"); }
 :root.day img[src$="/screen-clock.png"] { content: url("img/screen-clock-day.png"); }
 :root.day img[src$="/screen-settings.png"] { content: url("img/screen-settings-day.png"); }
+:root.day img[src$="/screen-calm.png"] { content: url("img/screen-calm-day.png"); }
+:root.day img[src$="/screen-late.png"] { content: url("img/screen-late-day.png"); }
 :root.day img[src$="/mark.png"] { content: url("img/mark-day.png"); } :root.day img[src$="/brand.svg"] { content: url("img/brand-day.svg"); }
 @media (max-width: 600px) { .wrap { padding: 0 16px; } h1:not(.hero h1) { font-size: 40px; } section { padding: 40px 0; } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
